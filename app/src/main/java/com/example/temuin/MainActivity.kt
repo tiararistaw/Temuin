@@ -83,7 +83,7 @@ import com.example.temuin.feature.favorite.ui.viewmodel.FavoriteViewModelFactory
 import com.example.temuin.feature.home.ui.screens.HomeScreen
 
 // PROFILE
-import com.example.temuin.feature.profile.data.repository.DummyProfileRepository
+import com.example.temuin.feature.profile.data.repository.SupabaseProfileRepository
 import com.example.temuin.feature.profile.ui.viewmodel.ProfileViewModel
 import com.example.temuin.feature.profile.ui.viewmodel.ProfileViewModelFactory
 
@@ -146,17 +146,16 @@ fun ReviewNavigation() {
     )
 
     val currentUser by authViewModel.currentUser.collectAsState()
-    val currentUserId = currentUser?.id ?: "user-01"
-    val defaultUserName = currentUser?.name ?: "Trisha Malina"
-    val currentNim = currentUser?.nim ?: "245150400111011"
-    val currentStudy = "Sistem Informasi"
+    val currentUserId = currentUser?.id ?: ""
+    val defaultUserName = currentUser?.name ?: ""
+    val currentNim = currentUser?.nim ?: ""
 
     // REPOSITORY & VIEWMODEL REVIEW
     val repository = remember { DummyReviewRepository() }
     val reviewViewModel: ReviewViewModel = viewModel(factory = remember(repository) { ReviewViewModelFactory(repository) })
 
     // VIEWMODEL PROFILE
-    val profileViewModel: ProfileViewModel = viewModel(factory = remember { ProfileViewModelFactory(DummyProfileRepository()) })
+    val profileViewModel: ProfileViewModel = viewModel(factory = remember { ProfileViewModelFactory(SupabaseProfileRepository()) })
 
     // VIEWMODEL FAVORITE
     val favoriteViewModel: FavoriteViewModel = viewModel(factory = remember { FavoriteViewModelFactory(SupabaseFavoriteRepository()) })
@@ -164,23 +163,26 @@ fun ReviewNavigation() {
     val reportViewModel: ReportViewModel = viewModel(factory = remember { ReportViewModelFactory(SupabaseReportRepository()) })
 
     val profileState by profileViewModel.uiState.collectAsState()
-    val activeUserName = currentUser?.name ?: profileState.profile?.fullName ?: defaultUserName
-    val activeUserPhone = currentUser?.phone?.takeIf { it.isNotBlank() } ?: profileState.profile?.phone ?: ""
-    LaunchedEffect(currentUserId) {
-        profileViewModel.load(currentUserId)
-        // Laporan dibaca dari Supabase: tunggu sampai user benar-benar login.
-        if (currentUser != null) reportViewModel.load(currentUserId)
-        reviewViewModel.loadWrittenReviews(currentUserId)
-    }
+    val reportState by reportViewModel.uiState.collectAsState()
+
+    // Profil hasil edit dipakai lebih dulu, baru data dari login
+    val activeUserName = profileState.profile?.fullName?.takeIf { it.isNotBlank() }
+        ?: currentUser?.name ?: defaultUserName
+    val activeUserPhone = profileState.profile?.phone?.takeIf { it.isNotBlank() }
+        ?: currentUser?.phone ?: ""
+    val currentStudy = profileState.profile?.studyProgram ?: ""
+
+    // Jumlah laporan milik user yang sedang login
+    val myReportCount = reportState.reports.count { it.ownerId == currentUserId }
 
     LaunchedEffect(currentUserId) {
-        profileViewModel.load(currentUserId)
-        // Laporan dibaca dari Supabase: tunggu sampai user benar-benar login.
-        if (currentUser != null) reportViewModel.load(currentUserId)
-        if (currentUser != null) favoriteViewModel.load(currentUserId)   // BARU
+        if (currentUser != null) {
+            profileViewModel.load(currentUserId)
+            reportViewModel.load(currentUserId)
+            favoriteViewModel.load(currentUserId)
+        }
         reviewViewModel.loadWrittenReviews(currentUserId)
     }
-
     val targetUserId = if (currentUserId == "user-01") "user-02" else "user-01"
     val targetUserName = if (currentUserId == "user-01") "Ailsa Nasywa" else "Trisha Malina"
 
@@ -196,6 +198,7 @@ fun ReviewNavigation() {
     LaunchedEffect(currentUserId) {
         claimViewModel.loadClaims(currentUserId)
     }
+    val myClaims = claimViewModel.claims.value
 
     var showReportChoice by remember { mutableStateOf(false) }
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -413,8 +416,11 @@ fun ReviewNavigation() {
                 profileViewModel,
                 favoriteViewModel,
                 currentUserId,
+                itemsReported = myReportCount,
+                claims = myClaims,
                 onLogout = {
                     authViewModel.logout()
+                    profileViewModel.clear()
                     navController.navigate(Screen.Login) {
                         popUpTo(0) { inclusive = true }
                     }

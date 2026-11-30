@@ -41,7 +41,7 @@ import com.example.temuin.feature.favorite.ui.viewmodel.FavoriteViewModel
 import com.example.temuin.feature.profile.data.model.UserProfile
 import com.example.temuin.feature.profile.ui.viewmodel.ProfileViewModel
 import com.example.temuin.feature.review.ui.components.*
-
+import com.example.temuin.feature.claim.data.model.Claim
 private enum class ProfileTab(val label: String, val icon: ImageVector) {
     CLAIMS("Riwayat Klaim", Icons.Outlined.Description),
     FAVORITES("Favorit", Icons.Outlined.BookmarkBorder),
@@ -59,23 +59,24 @@ private data class ClaimPreview(
     val footer: String
 )
 
-private val dummyClaims = listOf(
-    ClaimPreview(
-        "#CLM-8921", "MacBook Air M2 Space Grey", "Gedung F Lantai 3 - Ruang F3.1",
-        "Verifikasi kepemilikan oleh Satpam GKB", "Diproses",
-        Color(0xFFDDE8FF), Color(0xFF1A56C4), "Update: Hari ini, 10:15 WIB"
-    ),
-    ClaimPreview(
-        "#CLM-8910", "Tumbler Corkcicle Turquoise", "Kantin Baru FILKOM",
-        "Menunggu validasi penemu barang", "Menunggu",
-        Color(0xFFFFE9C7), Color(0xFF9A5B00), "Diajukan: Kemarin, 16:40 WIB"
-    ),
-    ClaimPreview(
-        "#CLM-8702", "Dompet Kartu Kulit Cokelat", "Pos Satpam Gedung H FILKOM",
-        "Sudah serah terima dengan Satpam", "Selesai Diterima",
-        Color(0xFFA7F1E4), Color(0xFF00544F), "Selesai"
+private fun Claim.toPreview(): ClaimPreview {
+    val (bg, fg) = when (status) {
+        "Diproses" -> Color(0xFFDDE8FF) to Color(0xFF1A56C4)
+        "Menunggu" -> Color(0xFFFFE9C7) to Color(0xFF9A5B00)
+        "Ditolak" -> Color(0xFFFBE4E4) to Color(0xFFC62828)
+        else -> Color(0xFFA7F1E4) to Color(0xFF00544F)
+    }
+    return ClaimPreview(
+        id = id,
+        item = itemName,
+        location = pickupLocation.ifBlank { "Lokasi serah terima belum ditentukan" },
+        note = rejectionNote?.let { "Alasan: $it" } ?: claimDescription,
+        status = status,
+        statusBg = bg,
+        statusFg = fg,
+        footer = "Diajukan: $claimDate"
     )
-)
+}
 
 @Composable
 fun ProfileAvatar(profile: UserProfile, size: Int) {
@@ -96,6 +97,8 @@ fun ProfileScreen(
     viewModel: ProfileViewModel,
     favoriteViewModel: FavoriteViewModel,
     userId: String,
+    itemsReported: Int,
+    claims: List<Claim>,
     onEdit: () -> Unit,
     onOpenClaims: () -> Unit,
     onOpenFavorites: () -> Unit,
@@ -170,7 +173,7 @@ fun ProfileScreen(
                                     Icon(Icons.Outlined.School, null, tint = TemuinTeal, modifier = Modifier.size(14.dp))
                                     Spacer(Modifier.width(4.dp))
                                     Text(
-                                        profile.studyProgram, color = TemuinTeal,
+                                        profile.studyProgram.ifBlank { "Prodi belum diisi" }, color = TemuinTeal,
                                         style = MaterialTheme.typography.bodySmall,
                                         fontWeight = FontWeight.Medium
                                     )
@@ -185,9 +188,15 @@ fun ProfileScreen(
                         }
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            StatBox(profile.itemsReported.toString(), "Laporan Saya", TemuinTeal, false, Modifier.weight(1f))
-                            StatBox(profile.claimsOngoing.toString(), "Klaim Berjalan", Color(0xFF9A5B00), false, Modifier.weight(1f))
-                            StatBox("${profile.rating}", "${profile.reviewCount} Ulasan", Color(0xFF17202A), true, Modifier.weight(1f))
+                            StatBox(itemsReported.toString(), "Laporan Saya", TemuinTeal, false, Modifier.weight(1f))
+                            StatBox(
+                                claims.count { it.status == "Menunggu" || it.status == "Diproses" }.toString(),
+                                "Klaim Berjalan", Color(0xFF9A5B00), false, Modifier.weight(1f)
+                            )
+                            StatBox(
+                                if (profile.reviewCount == 0) "-" else "${profile.rating}",
+                                "${profile.reviewCount} Ulasan", Color(0xFF17202A), true, Modifier.weight(1f)
+                            )
                         }
                     }
                 }
@@ -230,8 +239,17 @@ fun ProfileScreen(
 
                 // ISI TAB
                 when (selectedTab) {
-                    ProfileTab.CLAIMS -> dummyClaims.forEach { ClaimCard(it, onOpenClaims) }
-
+                    ProfileTab.CLAIMS -> {
+                        if (claims.isEmpty()) {
+                            Text(
+                                "Belum ada riwayat klaim.", color = TemuinMuted,
+                                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                textAlign = TextAlign.Center
+                            )
+                        } else {
+                            claims.take(3).forEach { ClaimCard(it.toPreview(), onOpenClaims) }
+                        }
+                    }
                     ProfileTab.FAVORITES -> {
                         if (favState.items.isEmpty()) {
                             Text(

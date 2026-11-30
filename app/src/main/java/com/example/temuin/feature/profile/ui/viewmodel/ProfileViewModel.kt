@@ -57,6 +57,10 @@ class ProfileViewModel(
     fun consumeSaved() {
         _uiState.update { it.copy(saved = false) }
     }
+
+    fun clear() {
+        _uiState.value = ProfileUiState()
+    }
 }
 
 class ProfileViewModelFactory(

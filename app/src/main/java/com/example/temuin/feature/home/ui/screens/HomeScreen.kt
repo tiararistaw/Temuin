@@ -802,7 +802,6 @@ private fun TypeChip(type: ReportType) {
     }
 }
 
-/** Chip "Laporan Saya" untuk laporan milik pengguna yang sedang login. */
 @Composable
 private fun OwnerChip() {
     Surface(shape = RoundedCornerShape(50), color = OwnChipBg) {
@@ -889,7 +888,6 @@ private fun initialsOf(name: String): String =
         .take(2)
         .joinToString("") { it.first().uppercase() }
 
-/** Contoh: "Hari ini, 09:30 WIB", "Kemarin, 14:15 WIB", "23 Mei 2024, 10:00 WIB". */
 private fun dayTimeLabel(millis: Long): String {
     val dt = millisToDateTime(millis)
     val today = LocalDate.now()

@@ -21,12 +21,6 @@ internal data class FavoriteInsert(
     @SerialName("report_id") val reportId: String
 )
 
-/**
- * Favorit disimpan di tabel `favorites` (user_id, report_id).
- * Detail laporan diambil dari tabel `reports`, jadi tidak ada data ganda.
- * userId dari parameter diabaikan; yang dipakai adalah sesi login Supabase,
- * supaya aman walau UI masih mengirim "user-01" saat belum login.
- */
 class SupabaseFavoriteRepository : FavoriteRepository {
 
     private val supabase = SupabaseClient.client

@@ -42,6 +42,22 @@ fun NavGraphBuilder.reportGraph(
             onToggleFavorite = { favoriteViewModel.toggle(userId, route.reportId) }     // BARU
         )
     }
+    composable<Screen.ReportAdd> {
+        ReportFormScreen(
+            viewModel = reportViewModel,
+            userId = userId,
+            userName = userName,
+            defaultContact = defaultContact,
+            reportId = null,
+            initialType = ReportType.FOUND,
+            onBack = { navController.popBackStack() },
+            onPublished = { newId ->
+                navController.navigate(Screen.ReportSuccess(newId)) {
+                    popUpTo(Screen.Home) { inclusive = false }
+                }
+            }
+        )
+    }
 
     composable<Screen.ReportLost> {
         ReportFormScreen(
