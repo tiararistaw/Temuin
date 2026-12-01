@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -65,7 +66,8 @@ fun ReportDetailScreen(
     onRate: (Report) -> Unit = {},
     onIncomingClaims: (Report) -> Unit = {},
     isFavorite: Boolean = false,
-    onToggleFavorite: (() -> Unit)? = null
+    onToggleFavorite: (() -> Unit)? = null,
+    alreadyReviewed: Boolean = false
 ) {
     val state by viewModel.uiState.collectAsState()
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -223,8 +225,9 @@ fun ReportDetailScreen(
         // Aksi bawah (bergantung peran & status)
         val showClaim = !isOwner && report.type == ReportType.FOUND && report.status == ReportStatus.ACTIVE
         val showOwnerActions = isOwner
+        val showCompletedRating = report.status == ReportStatus.COMPLETED
 
-        if (showClaim || showOwnerActions) {
+        if (showClaim || showOwnerActions || showCompletedRating) {
             Surface(color = Color.White, shadowElevation = 8.dp) {
                 Column(
                     modifier = Modifier
@@ -233,6 +236,31 @@ fun ReportDetailScreen(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    if (showCompletedRating) {
+                        if (alreadyReviewed) {
+                            OutlinedButton(
+                                onClick = {},
+                                enabled = false,
+                                modifier = Modifier.fillMaxWidth().height(52.dp),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Icon(Icons.Default.CheckCircle, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Sudah Diberi Rating", fontWeight = FontWeight.SemiBold)
+                            }
+                        } else {
+                            Button(
+                                onClick = { onRate(report) },
+                                modifier = Modifier.fillMaxWidth().height(52.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = ReportDarkTeal)
+                            ) {
+                                Icon(Icons.Outlined.Star, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Beri Rating", fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
                     if (showClaim) {
                         Button(
                             onClick = { onClaim(report) },

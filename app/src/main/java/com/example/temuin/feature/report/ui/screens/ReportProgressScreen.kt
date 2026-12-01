@@ -188,12 +188,25 @@ fun ReportProgressScreen(
                                     }
                                 }
                                 "Diproses" -> {
-                                    Text("Klaim disetujui. Setelah barang diserahkan secara langsung, konfirmasikan penyelesaian di bawah ini.", color = TemuinMuted, fontSize = 12.sp)
-                                    Button(onClick = {
-                                        claimViewModel.confirmHandover(incomingClaim.id)
-                                        viewModel.markCompleted(report.id)
-                                    }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = TemuinTeal)) {
-                                        Icon(Icons.Filled.Check, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Konfirmasi Serah Terima")
+                                    val isHandoverReady = incomingClaim.handoverConfirmed
+                                    Text(
+                                        if (isHandoverReady) "Pengaju klaim telah mengonfirmasi penerimaan barang. Silakan lakukan konfirmasi akhir serah terima di bawah ini."
+                                        else "Klaim disetujui. Menunggu pengaju klaim mengonfirmasi barang diterima terlebih dahulu.",
+                                        color = if (isHandoverReady) TemuinDark else Color(0xFFB7791F),
+                                        fontSize = 12.sp,
+                                        fontWeight = if (isHandoverReady) FontWeight.Normal else FontWeight.Medium
+                                    )
+                                    Button(
+                                        onClick = {
+                                            claimViewModel.confirmHandover(incomingClaim.id)
+                                            viewModel.markCompleted(report.id)
+                                        },
+                                        enabled = isHandoverReady,
+                                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = TemuinTeal)
+                                    ) {
+                                        Icon(Icons.Filled.Check, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Konfirmasi Serah Terima", fontWeight = FontWeight.Bold)
                                     }
                                 }
                                 "Ditolak" -> Text("Pengajuan klaim ditolak. Alasan: ${incomingClaim.rejectionNote.orEmpty().ifBlank { "Bukti kepemilikan belum sesuai." }}", color = Color(0xFFB54747), fontSize = 12.sp)

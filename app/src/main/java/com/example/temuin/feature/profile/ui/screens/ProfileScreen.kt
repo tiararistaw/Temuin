@@ -96,6 +96,7 @@ fun ProfileScreen(
     viewModel: ProfileViewModel,
     favoriteViewModel: FavoriteViewModel,
     userId: String,
+    currentUser: com.example.temuin.feature.auth.data.model.User? = null,
     onEdit: () -> Unit,
     onOpenClaims: () -> Unit,
     onOpenFavorites: () -> Unit,
@@ -106,8 +107,8 @@ fun ProfileScreen(
     val favState by favoriteViewModel.uiState.collectAsState()
     var selectedTab by remember { mutableStateOf(ProfileTab.CLAIMS) }
 
-    LaunchedEffect(userId) {
-        viewModel.load(userId)
+    LaunchedEffect(userId, currentUser) {
+        viewModel.load(userId, currentUser)
         favoriteViewModel.load(userId)
     }
 

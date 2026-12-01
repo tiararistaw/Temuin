@@ -4,6 +4,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.example.temuin.feature.auth.data.model.User
 import com.example.temuin.feature.favorite.ui.screens.FavoriteDetailScreen
 import com.example.temuin.feature.favorite.ui.screens.FavoriteScreen
 import com.example.temuin.feature.favorite.ui.viewmodel.FavoriteViewModel
@@ -16,6 +17,7 @@ fun NavGraphBuilder.profileFavoriteGraph(
     profileViewModel: ProfileViewModel,
     favoriteViewModel: FavoriteViewModel,
     userId: String,
+    currentUser: User? = null,
     onLogout: () -> Unit
 ) {
     composable<Screen.Profile> {
@@ -23,6 +25,7 @@ fun NavGraphBuilder.profileFavoriteGraph(
             viewModel = profileViewModel,
             favoriteViewModel = favoriteViewModel,
             userId = userId,
+            currentUser = currentUser,
             onEdit = { navController.navigate(Screen.ProfileEdit) },
             onOpenClaims = { navController.navigate(Screen.History()) },
             onOpenFavorites = { navController.navigate(Screen.Favorites) },

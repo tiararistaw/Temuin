@@ -75,7 +75,6 @@ import com.example.temuin.feature.claim.ui.viewmodel.ClaimViewModel
 import com.example.temuin.feature.claim.ui.viewmodel.ClaimViewModelFactory
 
 // FAVORITE
-import com.example.temuin.feature.favorite.data.repository.DummyFavoriteRepository
 import com.example.temuin.feature.favorite.data.repository.SupabaseFavoriteRepository
 import com.example.temuin.feature.favorite.ui.viewmodel.FavoriteViewModel
 import com.example.temuin.feature.favorite.ui.viewmodel.FavoriteViewModelFactory
@@ -438,6 +437,7 @@ fun ReviewNavigation() {
                 profileViewModel,
                 favoriteViewModel,
                 currentUserId,
+                currentUser,
                 onLogout = {
                     authViewModel.logout()
                     navController.navigate(Screen.Login) {
@@ -450,6 +450,7 @@ fun ReviewNavigation() {
                 navController = navController,
                 reportViewModel = reportViewModel,
                 favoriteViewModel = favoriteViewModel,
+                reviewViewModel = reviewViewModel,
                 userId = currentUserId,
                 userName = activeUserName,
                 defaultContact = activeUserPhone,
@@ -481,15 +482,18 @@ fun ReviewNavigation() {
             composable<Screen.ClaimDetail> { backStackEntry ->
                 val route: Screen.ClaimDetail = backStackEntry.toRoute()
                 val claim = claimViewModel.claims.value.firstOrNull { it.id == route.claimId }
+                val reviewState by reviewViewModel.uiState.collectAsState()
+                val isClaimReviewed = reviewState.writtenReviews.any { it.reportId == (claim?.itemId ?: "") || it.reportId == (claim?.id ?: "") }
                 ClaimDetailScreen(
                     claim = claim,
+                    alreadyReviewed = isClaimReviewed,
                     onConfirmReceipt = {
                         claimViewModel.confirmHandover(route.claimId)
                         claimViewModel.loadClaims(currentUserId)
                         claim?.let { reportViewModel.markCompleted(it.itemId) }
                     },
                     onRate = {
-                        val recipientId = if (claim?.reportOwnerId == currentUserId) claim?.userId ?: targetUserId else claim?.reportOwnerId ?: targetUserId
+                        val recipientId = if (claim?.reportOwnerId == currentUserId) claim.userId ?: targetUserId else claim?.reportOwnerId ?: targetUserId
                         val recipientName = if (claim?.reportOwnerId == currentUserId) "Pengaju Klaim" else claim?.reportOwnerName ?: targetUserName
                         navController.navigate(
                             Screen.ReviewForm(
@@ -532,7 +536,8 @@ fun ReviewNavigation() {
             }
 
             composable<Screen.Home> {
-                val favState by favoriteViewModel.uiState.collectAsState()      // BARU
+                val favState by favoriteViewModel.uiState.collectAsState()
+                val userClaims by claimViewModel.claims
                 HomeScreen(
                     viewModel = reportViewModel,
                     userId = currentUserId,
@@ -548,9 +553,11 @@ fun ReviewNavigation() {
                         showReportChoice = true
                     },
                     onProgressClick = { reportId -> navController.navigate(Screen.ReportProgress(reportId)) },
+                    onClaimClick = { claimId -> navController.navigate(Screen.ClaimDetail(claimId)) },
                     onProfileClick = { navController.navigate(Screen.Profile) },
-                    favoriteIds = favState.favoriteIds,                                   // BARU
-                    onToggleFavorite = { reportId -> favoriteViewModel.toggle(currentUserId, reportId) }  // BARU
+                    claims = userClaims,
+                    favoriteIds = favState.favoriteIds,
+                    onToggleFavorite = { reportId -> favoriteViewModel.toggle(currentUserId, reportId) }
                 )
             }
 

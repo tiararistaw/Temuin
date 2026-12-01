@@ -27,6 +27,7 @@ fun ClaimDetailScreen(
     claimDate: String = claim?.claimDate ?: "Hari ini",
     status: String = claim?.status ?: "Menunggu",
     description: String = claim?.claimDescription ?: "-",
+    alreadyReviewed: Boolean = false,
     onConfirmReceipt: () -> Unit = {},
     onRate: () -> Unit = {},
     onBack: () -> Unit = {}
@@ -219,6 +220,7 @@ fun ClaimDetailScreen(
 
             // Action section when status == "Diproses"
             if (status == "Diproses") {
+                val isHandoverConfirmed = claim?.handoverConfirmed == true
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
@@ -227,16 +229,26 @@ fun ClaimDetailScreen(
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("KONFIRMASI SERAH TERIMA", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TemuinTeal)
-                        Text("Jika barang sudah kamu terima dari penemu, silakan selesaikan pengajuan ini.", fontSize = 12.sp, color = TemuinMuted)
+                        Text(
+                            if (isHandoverConfirmed) "Kamu sudah mengonfirmasi penerimaan barang. Menunggu konfirmasi akhir dari penemu."
+                            else "Jika barang sudah kamu terima dari penemu, silakan selesaikan pengajuan ini.",
+                            fontSize = 12.sp,
+                            color = TemuinMuted
+                        )
                         Button(
                             onClick = { showConfirmDialog = true },
+                            enabled = !isHandoverConfirmed,
                             modifier = Modifier.fillMaxWidth().height(48.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = TemuinTeal),
                             shape = RoundedCornerShape(14.dp)
                         ) {
                             Icon(Icons.Filled.Check, null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Konfirmasi Barang Diterima", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(
+                                if (isHandoverConfirmed) "Sudah Dikonfirmasi • Menunggu Penemu" else "Konfirmasi Barang Diterima",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp
+                            )
                         }
                     }
                 }
@@ -261,15 +273,28 @@ fun ClaimDetailScreen(
                             }
                         }
                         Text("Serah terima barang telah dikonfirmasi dan tersimpan di Riwayat Klaim.", fontSize = 12.sp, color = TemuinMuted)
-                        Button(
-                            onClick = onRate,
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = TemuinTeal),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Icon(Icons.Outlined.Star, null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Beri Rating Pelapor", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        if (alreadyReviewed) {
+                            OutlinedButton(
+                                onClick = {},
+                                enabled = false,
+                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Icon(Icons.Filled.Check, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Sudah Diberi Rating", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            }
+                        } else {
+                            Button(
+                                onClick = onRate,
+                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = TemuinTeal),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Icon(Icons.Outlined.Star, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Beri Rating Pelapor", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            }
                         }
                     }
                 }

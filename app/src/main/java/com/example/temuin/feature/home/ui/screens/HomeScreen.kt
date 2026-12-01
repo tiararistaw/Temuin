@@ -103,7 +103,9 @@ fun HomeScreen(
     onEditClick: (String) -> Unit,
     onCreateClick: () -> Unit,
     onProgressClick: (String) -> Unit = onReportClick,
+    onClaimClick: (String) -> Unit = {},
     onProfileClick: () -> Unit = {},
+    claims: List<com.example.temuin.feature.claim.data.model.Claim> = emptyList(),
     favoriteIds: Set<String> = emptySet(),
     onToggleFavorite: ((String) -> Unit)? = null
 ) {
@@ -137,8 +139,15 @@ fun HomeScreen(
                 item {
                     val activeReports = state.reports
                         .filter { it.ownerId == userId && it.status != ReportStatus.COMPLETED }
-                        .take(2)
-                    ActiveReportProgressSection(reports = activeReports, onProgressClick = onProgressClick)
+                    val activeClaims = claims
+                        .filter { (it.userId == userId || it.reportOwnerId == userId) && it.status != "Selesai" && it.status != "Ditolak" }
+
+                    ActiveReportProgressSection(
+                        reports = activeReports,
+                        claims = activeClaims,
+                        onProgressClick = onProgressClick,
+                        onClaimClick = onClaimClick
+                    )
                 }
 
                 item {
@@ -277,7 +286,13 @@ private fun HomeTopBar(userName: String, avatarUrl: String?, onProfileClick: () 
 // ----------------------------------------------------------------------------
 
 @Composable
-private fun ActiveReportProgressSection(reports: List<Report>, onProgressClick: (String) -> Unit) {
+private fun ActiveReportProgressSection(
+    reports: List<Report>,
+    claims: List<com.example.temuin.feature.claim.data.model.Claim>,
+    onProgressClick: (String) -> Unit,
+    onClaimClick: (String) -> Unit
+) {
+    val totalActivities = reports.size + claims.size
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
@@ -290,10 +305,10 @@ private fun ActiveReportProgressSection(reports: List<Report>, onProgressClick: 
                     Text("SEDANG BERJALAN", color = TemuinTeal, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = .5.sp)
                     Text("Progres aktivitasmu", color = TemuinDark, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
-                Text("${reports.size} aktivitas", color = TemuinMuted, fontSize = 11.sp)
+                Text("$totalActivities aktivitas", color = TemuinMuted, fontSize = 11.sp)
             }
-            if (reports.isEmpty()) {
-                Text("Belum ada laporan yang sedang berjalan.", color = TemuinMuted, fontSize = 12.sp)
+            if (totalActivities == 0) {
+                Text("Belum ada laporan atau klaim yang sedang berjalan.", color = TemuinMuted, fontSize = 12.sp)
             } else {
                 reports.forEach { report ->
                     Row(
@@ -308,9 +323,29 @@ private fun ActiveReportProgressSection(reports: List<Report>, onProgressClick: 
                             }
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(if (report.type == ReportType.FOUND) "Barang Ditemukan" else "Barang Hilang", color = TemuinMuted, fontSize = 10.sp)
+                            Text(if (report.type == ReportType.FOUND) "Laporan • Barang Ditemukan" else "Laporan • Barang Hilang", color = TemuinMuted, fontSize = 10.sp)
                             Text(report.itemName, color = TemuinDark, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(report.status.label, color = TemuinTeal, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                        }
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TemuinTeal)
+                    }
+                }
+                claims.forEach { claim ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(TemuinBackground)
+                            .clickable { onClaimClick(claim.id) }.padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Surface(shape = RoundedCornerShape(10.dp), color = TemuinPaleBlue, modifier = Modifier.size(36.dp)) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Outlined.CheckCircle, null, tint = TemuinTeal, modifier = Modifier.size(19.dp))
+                            }
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Klaim • ${claim.itemName}", color = TemuinMuted, fontSize = 10.sp)
+                            Text("Status: ${claim.status}", color = TemuinDark, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(if (claim.handoverConfirmed) "Barang Diterima • Menunggu Konfirmasi" else "Pengajuan Klaim Berjalan", color = TemuinTeal, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                         }
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TemuinTeal)
                     }

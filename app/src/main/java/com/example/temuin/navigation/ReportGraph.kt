@@ -2,6 +2,7 @@ package com.example.temuin.navigation
 
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -13,11 +14,13 @@ import com.example.temuin.feature.report.ui.screens.ReportDetailScreen
 import com.example.temuin.feature.report.ui.screens.ReportFormScreen
 import com.example.temuin.feature.report.ui.screens.ReportSuccessScreen
 import com.example.temuin.feature.report.ui.viewmodel.ReportViewModel
+import com.example.temuin.feature.review.ui.viewmodel.ReviewViewModel
 
 fun NavGraphBuilder.reportGraph(
     navController: NavController,
     reportViewModel: ReportViewModel,
     favoriteViewModel: FavoriteViewModel,
+    reviewViewModel: ReviewViewModel? = null,
     userId: String,
     userName: String,
     defaultContact: String,
@@ -105,6 +108,9 @@ fun NavGraphBuilder.reportGraph(
     composable<Screen.ReportDetail> { entry ->
         val route: Screen.ReportDetail = entry.toRoute()
         val favState by favoriteViewModel.uiState.collectAsState()
+        val reviewState by (reviewViewModel?.uiState?.collectAsState() ?: androidx.compose.runtime.remember { mutableStateOf(null) })
+        val isReviewed = reviewState?.writtenReviews?.any { it.reportId == route.reportId } == true
+
         ReportDetailScreen(
             viewModel = reportViewModel,
             userId = userId,
@@ -117,7 +123,8 @@ fun NavGraphBuilder.reportGraph(
             onRate = onRate,
             onIncomingClaims = onIncomingClaims,
             isFavorite = route.reportId in favState.favoriteIds,
-            onToggleFavorite = { favoriteViewModel.toggle(userId, route.reportId) }
+            onToggleFavorite = { favoriteViewModel.toggle(userId, route.reportId) },
+            alreadyReviewed = isReviewed
         )
     }
 }

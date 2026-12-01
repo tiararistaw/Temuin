@@ -3,6 +3,7 @@ package com.example.temuin.feature.profile.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.temuin.feature.auth.data.model.User
 import com.example.temuin.feature.profile.data.model.UserProfile
 import com.example.temuin.feature.profile.data.repository.ProfileRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,18 +26,50 @@ class ProfileViewModel(
     private val _uiState = MutableStateFlow(ProfileUiState())
     val uiState: StateFlow<ProfileUiState> = _uiState.asStateFlow()
 
-    fun load(userId: String) {
+    fun load(userId: String, currentUser: User? = null) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             runCatching { repository.getProfile(userId) }
-                .onSuccess { p -> _uiState.update { it.copy(isLoading = false, profile = p) } }
-                .onFailure { e -> _uiState.update { it.copy(isLoading = false, error = e.message) } }
+                .onSuccess { p ->
+                    val syncedProfile = if (currentUser != null) {
+                        p.copy(
+                            id = currentUser.id,
+                            fullName = currentUser.name.ifBlank { p.fullName },
+                            nim = currentUser.nim.ifBlank { p.nim },
+                            phone = currentUser.phone.ifBlank { p.phone }
+                        )
+                    } else p
+                    _uiState.update { it.copy(isLoading = false, profile = syncedProfile) }
+                }
+                .onFailure { e ->
+                    val fallbackProfile = currentUser?.let { u ->
+                        UserProfile(
+                            id = u.id,
+                            fullName = u.name,
+                            nim = u.nim,
+                            studyProgram = "Sistem Informasi '23",
+                            phone = u.phone
+                        )
+                    }
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            profile = fallbackProfile,
+                            error = if (fallbackProfile == null) e.message else null
+                        )
+                    }
+                }
         }
     }
 
     fun save(name: String, nim: String, study: String, phone: String) {
         val current = _uiState.value.profile ?: return
-        val updated = current.copy(fullName = name.trim(), nim = nim.trim(), studyProgram = study.trim(), phone = phone.trim())
+        val updated = current.copy(
+            fullName = name.trim(),
+            nim = nim.trim(),
+            studyProgram = study.trim(),
+            phone = phone.trim()
+        )
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             runCatching { repository.updateProfile(updated) }
