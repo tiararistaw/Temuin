@@ -1,6 +1,6 @@
-
 package com.example.temuin.feature.auth.data.repository
 
+import android.content.Context
 import com.example.temuin.SupabaseClient
 import com.example.temuin.feature.auth.data.model.User
 import io.github.jan.supabase.auth.auth
@@ -9,15 +9,47 @@ import io.github.jan.supabase.postgrest.from
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-class AuthRepository {
+class AuthRepository(private val context: Context? = null) {
 
     private val supabase = SupabaseClient.client
+    private val json = Json { ignoreUnknownKeys = true }
+
+    private val prefs by lazy {
+        context?.getSharedPreferences("temuin_auth_prefs", Context.MODE_PRIVATE)
+    }
 
     private val _currentUser = MutableStateFlow<User?>(null)
     val currentUser: StateFlow<User?> = _currentUser.asStateFlow()
+
+    init {
+        restoreLocalUser()
+    }
+
+    private fun restoreLocalUser() {
+        val savedJson = prefs?.getString("saved_user", null)
+        if (!savedJson.isNullOrBlank()) {
+            runCatching {
+                json.decodeFromString<User>(savedJson)
+            }.onSuccess { user ->
+                _currentUser.value = user
+            }
+        }
+    }
+
+    private fun saveUserToPrefs(user: User?) {
+        if (user == null) {
+            prefs?.edit()?.remove("saved_user")?.apply()
+        } else {
+            runCatching {
+                val userJson = json.encodeToString(user)
+                prefs?.edit()?.putString("saved_user", userJson)?.apply()
+            }
+        }
+    }
 
     suspend fun register(
         name: String,
@@ -90,13 +122,34 @@ class AuthRepository {
             )
 
             _currentUser.value = user
+            saveUserToPrefs(user)
             user
         }
     }
 
+    suspend fun checkAndRefreshSession(): User? {
+        val authUser = supabase.auth.currentUserOrNull() ?: return _currentUser.value
+        return runCatching {
+            val profile = supabase
+                .from("profiles")
+                .select {
+                    filter {
+                        eq("id", authUser.id)
+                    }
+                }
+                .decodeSingle<User>()
+
+            val user = profile.copy(email = authUser.email ?: profile.email)
+            _currentUser.value = user
+            saveUserToPrefs(user)
+            user
+        }.getOrDefault(_currentUser.value)
+    }
+
     suspend fun logout() {
-        supabase.auth.signOut()
+        runCatching { supabase.auth.signOut() }
         _currentUser.value = null
+        saveUserToPrefs(null)
     }
 
     fun getUserById(userId: String): User? {

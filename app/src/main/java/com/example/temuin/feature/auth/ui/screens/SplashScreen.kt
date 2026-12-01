@@ -23,7 +23,8 @@ fun SplashScreen(
 ) {
     val currentUser by viewModel.currentUser.collectAsState()
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(currentUser) {
+        viewModel.checkSession()
         delay(1200)
         if (currentUser != null) {
             onNavigateHome()

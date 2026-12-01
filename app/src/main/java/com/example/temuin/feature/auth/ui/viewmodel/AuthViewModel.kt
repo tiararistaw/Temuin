@@ -1,4 +1,3 @@
-
 package com.example.temuin.feature.auth.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
@@ -21,6 +20,12 @@ class AuthViewModel(
 
     private val _registerResult = MutableStateFlow<Result<Unit>?>(null)
     val registerResult: StateFlow<Result<Unit>?> = _registerResult.asStateFlow()
+
+    fun checkSession() {
+        viewModelScope.launch {
+            repository.checkAndRefreshSession()
+        }
+    }
 
     fun login(email: String, password: String) {
         viewModelScope.launch {

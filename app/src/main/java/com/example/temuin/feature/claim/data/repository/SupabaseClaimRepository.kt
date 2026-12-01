@@ -6,6 +6,11 @@ import com.example.temuin.feature.claim.data.model.ClaimInsert
 import com.example.temuin.feature.claim.data.model.ClaimRow
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.rpc
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
 
 class SupabaseClaimRepository {
 
@@ -94,14 +99,41 @@ class SupabaseClaimRepository {
         rejectionNote: String? = null
     ): ClaimRow {
 
-        return table.update({
-            set("status", status)
-            set("rejection_note", rejectionNote)
-        }) {
-            select()
-            filter {
-                eq("id", claimId)
+        when (status) {
+            "Diproses" -> {
+                supabase.postgrest.rpc(
+                    "approve_claim",
+                    parameters = buildJsonObject {
+                        put("p_claim_id", claimId)
+                    }
+                )
             }
-        }.decodeSingle<ClaimRow>()
+            "Ditolak" -> {
+                supabase.postgrest.rpc(
+                    "reject_claim",
+                    parameters = buildJsonObject {
+                        put("p_claim_id", claimId)
+                        put("p_reason", rejectionNote ?: "")
+                    }
+                )
+            }
+
+            else -> error("Status klaim tidak valid.")
+        }
+
+        return getClaimById(claimId)
+            ?: error("Data klaim tidak ditemukan setelah diperbarui.")
+    }
+    suspend fun confirmHandover(claimId: String): ClaimRow {
+
+        supabase.postgrest.rpc(
+            "confirm_handover",
+            buildJsonObject {
+                put("p_claim_id", claimId)
+            }
+        )
+
+        return getClaimById(claimId)
+            ?: error("Data klaim tidak ditemukan setelah serah terima.")
     }
 }

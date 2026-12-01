@@ -136,7 +136,8 @@ fun ReviewNavigation() {
     val navController = rememberNavController()
 
     // AUTH VIEWMODEL
-    val authRepository = remember { AuthRepository() }
+    val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val authRepository = remember { AuthRepository(context) }
     val authViewModel: AuthViewModel = viewModel(
         factory = remember(authRepository) {
             object : ViewModelProvider.Factory {

@@ -140,8 +140,21 @@ class ClaimViewModel(
 
     // Sementara masih menggunakan repository dummy
     fun confirmHandover(claimId: String) {
-        repository.confirmHandover(claimId)
-        selectedClaim.value = repository.getClaimById(claimId)
+        viewModelScope.launch {
+            isLoading.value = true
+            errorMessage.value = null
+
+            try {
+                selectedClaim.value =
+                    supabaseRepository.confirmHandover(claimId).toClaim()
+
+                loadIncomingClaims()
+            } catch (e: Exception) {
+                errorMessage.value = e.message
+            } finally {
+                isLoading.value = false
+            }
+        }
     }
 }
 
