@@ -88,8 +88,6 @@ class AuthRepository(private val context: Context? = null) {
                     put("phone", phone.trim())
                 }
             }
-
-            Unit
         }
     }
 

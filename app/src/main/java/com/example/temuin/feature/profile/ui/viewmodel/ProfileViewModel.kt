@@ -26,36 +26,52 @@ class ProfileViewModel(
     private val _uiState = MutableStateFlow(ProfileUiState())
     val uiState: StateFlow<ProfileUiState> = _uiState.asStateFlow()
 
-    fun load(userId: String, currentUser: User? = null) {
+    fun load(
+        userId: String,
+        currentUser: User? = null,
+        userReportsCount: Int = 0,
+        userClaimsOngoingCount: Int = 0,
+        userRating: Double = 0.0,
+        userReviewCount: Int = 0
+    ) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             runCatching { repository.getProfile(userId) }
                 .onSuccess { p ->
-                    val syncedProfile = if (currentUser != null) {
-                        p.copy(
-                            id = currentUser.id,
-                            fullName = currentUser.name.ifBlank { p.fullName },
-                            nim = currentUser.nim.ifBlank { p.nim },
-                            phone = currentUser.phone.ifBlank { p.phone }
-                        )
-                    } else p
+                    val syncedProfile = UserProfile(
+                        id = currentUser?.id ?: p.id,
+                        fullName = currentUser?.name?.ifBlank { p.fullName } ?: p.fullName,
+                        nim = currentUser?.nim?.ifBlank { p.nim } ?: p.nim,
+                        studyProgram = p.studyProgram,
+                        phone = currentUser?.phone?.ifBlank { p.phone } ?: p.phone,
+                        avatarUrl = p.avatarUrl,
+                        itemsReported = userReportsCount,
+                        claimsDone = p.claimsDone,
+                        claimsOngoing = userClaimsOngoingCount,
+                        rating = userRating,
+                        reviewCount = userReviewCount
+                    )
                     _uiState.update { it.copy(isLoading = false, profile = syncedProfile) }
                 }
-                .onFailure { e ->
-                    val fallbackProfile = currentUser?.let { u ->
-                        UserProfile(
-                            id = u.id,
-                            fullName = u.name,
-                            nim = u.nim,
-                            studyProgram = "Sistem Informasi '23",
-                            phone = u.phone
-                        )
-                    }
+                .onFailure {
+                    val fallbackProfile = UserProfile(
+                        id = currentUser?.id ?: userId,
+                        fullName = currentUser?.name ?: "Pengguna UB",
+                        nim = currentUser?.nim ?: "-",
+                        studyProgram = "FILKOM UB",
+                        phone = currentUser?.phone ?: "-",
+                        avatarUrl = null,
+                        itemsReported = userReportsCount,
+                        claimsDone = 0,
+                        claimsOngoing = userClaimsOngoingCount,
+                        rating = userRating,
+                        reviewCount = userReviewCount
+                    )
                     _uiState.update {
                         it.copy(
                             isLoading = false,
                             profile = fallbackProfile,
-                            error = if (fallbackProfile == null) e.message else null
+                            error = null
                         )
                     }
                 }

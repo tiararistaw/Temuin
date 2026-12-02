@@ -97,6 +97,10 @@ fun ProfileScreen(
     favoriteViewModel: FavoriteViewModel,
     userId: String,
     currentUser: com.example.temuin.feature.auth.data.model.User? = null,
+    userReports: List<com.example.temuin.feature.report.data.model.Report> = emptyList(),
+    userClaims: List<com.example.temuin.feature.claim.data.model.Claim> = emptyList(),
+    userReviews: List<com.example.temuin.feature.review.data.model.Review> = emptyList(),
+    onClaimClick: (String) -> Unit = {},
     onEdit: () -> Unit,
     onOpenClaims: () -> Unit,
     onOpenFavorites: () -> Unit,
@@ -107,8 +111,13 @@ fun ProfileScreen(
     val favState by favoriteViewModel.uiState.collectAsState()
     var selectedTab by remember { mutableStateOf(ProfileTab.CLAIMS) }
 
-    LaunchedEffect(userId, currentUser) {
-        viewModel.load(userId, currentUser)
+    val itemsReported = userReports.size
+    val claimsOngoing = userClaims.count { it.status != "Selesai" && it.status != "Ditolak" }
+    val reviewCount = userReviews.size
+    val rating = if (userReviews.isEmpty()) 0.0 else userReviews.map { it.rating }.average()
+
+    LaunchedEffect(userId, currentUser, itemsReported, claimsOngoing, reviewCount) {
+        viewModel.load(userId, currentUser, itemsReported, claimsOngoing, rating, reviewCount)
         favoriteViewModel.load(userId)
     }
 
@@ -188,7 +197,9 @@ fun ProfileScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             StatBox(profile.itemsReported.toString(), "Laporan Saya", TemuinTeal, false, Modifier.weight(1f))
                             StatBox(profile.claimsOngoing.toString(), "Klaim Berjalan", Color(0xFF9A5B00), false, Modifier.weight(1f))
-                            StatBox("${profile.rating}", "${profile.reviewCount} Ulasan", Color(0xFF17202A), true, Modifier.weight(1f))
+                            val hasRating = profile.reviewCount > 0
+                            val ratingText = if (hasRating) "%.1f".format(profile.rating) else "-"
+                            StatBox(ratingText, "${profile.reviewCount} Ulasan", Color(0xFF17202A), hasRating, Modifier.weight(1f))
                         }
                     }
                 }
@@ -231,7 +242,37 @@ fun ProfileScreen(
 
                 // ISI TAB
                 when (selectedTab) {
-                    ProfileTab.CLAIMS -> dummyClaims.forEach { ClaimCard(it, onOpenClaims) }
+                    ProfileTab.CLAIMS -> {
+                        if (userClaims.isEmpty()) {
+                            Text(
+                                "Belum ada riwayat pengajuan klaim.", color = TemuinMuted,
+                                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                textAlign = TextAlign.Center
+                            )
+                        } else {
+                            userClaims.forEach { claim ->
+                                val (statusBg, statusFg) = when (claim.status) {
+                                    "Menunggu" -> Color(0xFFFFE9C7) to Color(0xFF9A5B00)
+                                    "Diproses" -> Color(0xFFDDE8FF) to Color(0xFF1A56C4)
+                                    "Selesai" -> Color(0xFFA7F1E4) to Color(0xFF00544F)
+                                    else -> Color(0xFFFFE8E7) to Color(0xFFB54747)
+                                }
+                                ClaimCard(
+                                    claim = ClaimPreview(
+                                        id = "#${claim.id}",
+                                        item = claim.itemName,
+                                        location = claim.pickupLocation.ifBlank { "Lokasi Temuan" },
+                                        note = if (claim.handoverConfirmed) "Barang Diterima • Menunggu Konfirmasi Penemu" else claim.claimDescription,
+                                        status = claim.status,
+                                        statusBg = statusBg,
+                                        statusFg = statusFg,
+                                        footer = "Diajukan: ${claim.claimDate}"
+                                    ),
+                                    onDetail = { onClaimClick(claim.id) }
+                                )
+                            }
+                        }
+                    }
 
                     ProfileTab.FAVORITES -> {
                         if (favState.items.isEmpty()) {
@@ -267,7 +308,37 @@ fun ProfileScreen(
                         ) { Text("Lihat Semua Favorit") }
                     }
 
-                    ProfileTab.REVIEWS -> {}
+                    ProfileTab.REVIEWS -> {
+                        if (userReviews.isEmpty()) {
+                            Text(
+                                "Belum ada ulasan yang diterima.", color = TemuinMuted,
+                                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                textAlign = TextAlign.Center
+                            )
+                        } else {
+                            userReviews.take(3).forEach { review ->
+                                Card(
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = CardDefaults.cardColors(containerColor = Color.White)
+                                ) {
+                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(review.reviewerName, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                            Text("★ ${review.rating}.0", color = TemuinOrange, fontWeight = FontWeight.Bold)
+                                        }
+                                        Text(review.comment, color = TemuinDark, style = MaterialTheme.typography.bodySmall)
+                                        Text("${review.itemName} • ${review.createdAt}", color = TemuinMuted, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                        }
+                        Button(
+                            onClick = onOpenReviews,
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(containerColor = TemuinTeal)
+                        ) { Text("Lihat Semua Ulasan") }
+                    }
                 }
 
                 // PUSAT LAYANAN
