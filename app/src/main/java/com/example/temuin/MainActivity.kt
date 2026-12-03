@@ -1,6 +1,7 @@
 package com.example.temuin
 
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -48,15 +50,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
-import io.github.jan.supabase.auth.handleDeeplinks
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.background
 
 // AUTH
 import com.example.temuin.feature.auth.data.repository.AuthRepository
 import com.example.temuin.feature.auth.ui.screens.LoginScreen
 import com.example.temuin.feature.auth.ui.screens.RegisterScreen
-import com.example.temuin.feature.auth.ui.screens.SplashScreen
 import com.example.temuin.feature.auth.ui.viewmodel.AuthViewModel
 
 // HISTORY & SEARCH
@@ -66,10 +64,10 @@ import com.example.temuin.feature.history.ui.screens.SearchScreen
 // CLAIM
 import com.example.temuin.feature.claim.data.model.Claim
 import com.example.temuin.feature.claim.data.repository.ClaimRepository
+import com.example.temuin.feature.claim.data.repository.SupabaseClaimRepository
+import com.example.temuin.feature.claim.data.repository.SupabaseFoundItemRepository
 import com.example.temuin.feature.claim.ui.screens.ClaimDetailScreen
 import com.example.temuin.feature.claim.ui.screens.ClaimFormScreen
-import com.example.temuin.feature.claim.ui.screens.FoundItemDetailScreen
-import com.example.temuin.feature.claim.ui.screens.FoundItemListScreen
 import com.example.temuin.feature.claim.ui.screens.IncomingClaimsScreen
 import com.example.temuin.feature.claim.ui.viewmodel.ClaimViewModel
 import com.example.temuin.feature.claim.ui.viewmodel.ClaimViewModelFactory
@@ -78,6 +76,7 @@ import com.example.temuin.feature.claim.ui.viewmodel.ClaimViewModelFactory
 import com.example.temuin.feature.favorite.data.repository.SupabaseFavoriteRepository
 import com.example.temuin.feature.favorite.ui.viewmodel.FavoriteViewModel
 import com.example.temuin.feature.favorite.ui.viewmodel.FavoriteViewModelFactory
+
 // HOME
 import com.example.temuin.feature.home.ui.screens.HomeScreen
 
@@ -96,7 +95,8 @@ import com.example.temuin.feature.report.ui.viewmodel.ReportViewModelFactory
 // REVIEW
 import com.example.temuin.feature.review.data.model.ReviewContext
 import com.example.temuin.feature.review.data.model.ReviewRole
-import com.example.temuin.feature.review.data.repository.DummyReviewRepository
+import com.example.temuin.feature.review.data.repository.SupabaseReviewRepository
+import com.example.temuin.feature.review.util.createReviewRoute
 import com.example.temuin.feature.review.ui.components.TemuinDark
 import com.example.temuin.feature.review.ui.components.TemuinMuted
 import com.example.temuin.feature.review.ui.components.TemuinPaleBlue
@@ -114,222 +114,553 @@ import com.example.temuin.navigation.TemuinBottomBar
 import com.example.temuin.navigation.profileFavoriteGraph
 import com.example.temuin.navigation.reportGraph
 
-// CLAIM
-import com.example.temuin.feature.claim.data.repository.SupabaseClaimRepository
-import com.example.temuin.feature.claim.data.repository.SupabaseFoundItemRepository
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
 
-        //SupabaseClient.client.handleDeeplinks(intent)
+        super.onCreate(savedInstanceState)
 
         setContent {
             ReviewNavigation()
         }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReviewNavigation() {
+
     val navController = rememberNavController()
 
     // AUTH VIEWMODEL
-    val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
-    val authRepository = remember { AuthRepository(context) }
+    val context =
+        androidx.compose.ui.platform.LocalContext.current
+            .applicationContext
+
+    val authRepository = remember {
+        AuthRepository(context)
+    }
+
     val authViewModel: AuthViewModel = viewModel(
+
         factory = remember(authRepository) {
+
             object : ViewModelProvider.Factory {
-                override fun <T : ViewModel> create(modelClass: Class<T>): T {
+
+                override fun <T : ViewModel> create(
+                    modelClass: Class<T>
+                ): T {
+
                     @Suppress("UNCHECKED_CAST")
-                    return AuthViewModel(authRepository) as T
+                    return AuthViewModel(
+                        authRepository
+                    ) as T
                 }
             }
         }
     )
 
-    val currentUser by authViewModel.currentUser.collectAsState()
-    val currentUserId = currentUser?.id ?: "user-01"
-    val defaultUserName = currentUser?.name ?: "Trisha Malina"
-    val currentNim = currentUser?.nim ?: "245150400111011"
-    val currentStudy = "Sistem Informasi"
+    val currentUser by
+    authViewModel.currentUser.collectAsState()
+
+    val currentUserId =
+        currentUser?.id.orEmpty()
+
+    val defaultUserName =
+        currentUser?.name.orEmpty()
+
+    val currentNim =
+        currentUser?.nim.orEmpty()
+
+    val currentStudy =
+        "Sistem Informasi"
 
     // REPOSITORY & VIEWMODEL REVIEW
-    val repository = remember { DummyReviewRepository() }
-    val reviewViewModel: ReviewViewModel = viewModel(factory = remember(repository) { ReviewViewModelFactory(repository) })
+    val repository = remember {
 
-    // VIEWMODEL PROFILE
-    val profileViewModel: ProfileViewModel = viewModel(factory = remember { ProfileViewModelFactory(DummyProfileRepository()) })
-
-    // VIEWMODEL FAVORITE
-    val favoriteViewModel: FavoriteViewModel = viewModel(factory = remember { FavoriteViewModelFactory(SupabaseFavoriteRepository()) })
-    // VIEWMODEL REPORT
-    val reportViewModel: ReportViewModel = viewModel(factory = remember { ReportViewModelFactory(SupabaseReportRepository()) })
-
-    val profileState by profileViewModel.uiState.collectAsState()
-    val activeUserName = currentUser?.name ?: profileState.profile?.fullName ?: defaultUserName
-    val activeUserPhone = currentUser?.phone?.takeIf { it.isNotBlank() } ?: profileState.profile?.phone ?: ""
-    LaunchedEffect(currentUserId) {
-        profileViewModel.load(currentUserId)
-        // Laporan dibaca dari Supabase: tunggu sampai user benar-benar login.
-        if (currentUser != null) reportViewModel.load(currentUserId)
-        reviewViewModel.loadWrittenReviews(currentUserId)
+        SupabaseReviewRepository()
     }
 
-    LaunchedEffect(currentUserId) {
-        profileViewModel.load(currentUserId)
-        // Laporan dibaca dari Supabase: tunggu sampai user benar-benar login.
-        if (currentUser != null) reportViewModel.load(currentUserId)
-        if (currentUser != null) favoriteViewModel.load(currentUserId)   // BARU
-        reviewViewModel.loadWrittenReviews(currentUserId)
-    }
+    val reviewViewModel: ReviewViewModel = viewModel(
 
-    val targetUserId = if (currentUserId == "user-01") "user-02" else "user-01"
-    val targetUserName = if (currentUserId == "user-01") "Ailsa Nasywa" else "Trisha Malina"
+        factory = remember(repository) {
 
-    val demoContext = ReviewContext(
-        role = ReviewRole.REPORTER,
-        reportId = "FND-882",
-        itemName = "Dompet Kulit Hitam"
+            ReviewViewModelFactory(repository)
+        }
     )
 
-    // REPOSITORY & VIEWMODEL CLAIM
+    // VIEWMODEL PROFILE
+    val profileViewModel: ProfileViewModel = viewModel(
 
-    val claimRepository = remember { ClaimRepository() }
-    val supabaseClaimRepository = remember { SupabaseClaimRepository() }
-    val supabaseFoundItemRepository = remember { SupabaseFoundItemRepository() }
+        factory = remember {
+
+            ProfileViewModelFactory(
+                DummyProfileRepository()
+            )
+        }
+    )
+
+    // VIEWMODEL FAVORITE
+    val favoriteViewModel: FavoriteViewModel = viewModel(
+
+        factory = remember {
+
+            FavoriteViewModelFactory(
+                SupabaseFavoriteRepository()
+            )
+        }
+    )
+
+    // VIEWMODEL REPORT
+    val reportViewModel: ReportViewModel = viewModel(
+
+        factory = remember {
+
+            ReportViewModelFactory(
+                SupabaseReportRepository()
+            )
+        }
+    )
+
+    val profileState by
+    profileViewModel.uiState.collectAsState()
+
+    val activeUserName =
+
+        currentUser?.name
+
+            ?: profileState.profile?.fullName
+
+            ?: defaultUserName
+
+    val activeUserPhone =
+
+        currentUser?.phone?.takeIf {
+            it.isNotBlank()
+        }
+
+            ?: profileState.profile?.phone
+
+            ?: ""
+
+    LaunchedEffect(currentUserId) {
+
+        if (currentUserId.isNotBlank()) {
+
+            profileViewModel.load(currentUserId)
+
+            reportViewModel.load(currentUserId)
+
+            favoriteViewModel.load(currentUserId)
+
+            reviewViewModel.initialize(currentUserId)
+
+        } else {
+
+            reviewViewModel.clearState()
+        }
+    }
+
+    // REPOSITORY & VIEWMODEL CLAIM
+    val claimRepository = remember {
+
+        ClaimRepository()
+    }
+
+    val supabaseClaimRepository = remember {
+
+        SupabaseClaimRepository()
+    }
+
+    val supabaseFoundItemRepository = remember {
+
+        SupabaseFoundItemRepository()
+    }
 
     val claimViewModel: ClaimViewModel = viewModel(
+
         factory = remember(
             claimRepository,
             supabaseClaimRepository,
             supabaseFoundItemRepository
         ) {
+
             ClaimViewModelFactory(
+
                 repository = claimRepository,
-                supabaseRepository = supabaseClaimRepository,
-                foundItemRepository = supabaseFoundItemRepository
+
+                supabaseRepository =
+                    supabaseClaimRepository,
+
+                foundItemRepository =
+                    supabaseFoundItemRepository
             )
         }
     )
 
+    LaunchedEffect(currentUserId) {
 
-    LaunchedEffect(currentUser) {
-        claimViewModel.loadFoundItems()
+        if (currentUserId.isNotBlank()) {
 
-        if (currentUser != null) {
-            claimViewModel.loadClaims()
+            claimViewModel.loadFoundItems()
+
+            claimViewModel.loadClaims(currentUserId)
+
+            claimViewModel.loadIncomingClaims(
+                currentUserId
+            )
         }
     }
-    var showReportChoice by remember { mutableStateOf(false) }
-    val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = backStackEntry?.destination?.route
+
+    // Membuka form review berdasarkan laporan
+    fun openReviewForReport(report: Report) {
+
+        val claim = (
+
+                claimViewModel.claims.value +
+
+                        claimViewModel.incomingClaims.value
+
+                ).firstOrNull {
+
+                it.itemId == report.id &&
+
+                        it.status == "Selesai" &&
+
+                        it.handoverConfirmed &&
+
+                        (
+                                it.userId == currentUserId ||
+
+                                        it.reportOwnerId == currentUserId
+                                )
+            }
+
+        val route = claim?.let {
+
+            createReviewRoute(
+                it,
+                currentUserId
+            )
+        }
+
+        if (route == null) {
+
+            Toast.makeText(
+
+                context,
+
+                "Tidak ada klaim selesai yang dapat diulas.",
+
+                Toast.LENGTH_SHORT
+
+            ).show()
+
+        } else {
+
+            val existing = reviewViewModel
+
+                .uiState.value.writtenReviews
+
+                .firstOrNull {
+
+                    it.claimId == route.claimId
+                }
+
+            navController.navigate(
+
+                if (existing == null) {
+
+                    route
+
+                } else {
+
+                    Screen.ReviewForm(
+                        reviewId = existing.id
+                    )
+                }
+            )
+        }
+    }
+
+    var showReportChoice by remember {
+
+        mutableStateOf(false)
+    }
+
+    val backStackEntry by
+
+    navController.currentBackStackEntryAsState()
+
+    val currentRoute =
+
+        backStackEntry?.destination?.route
+
     val mainRoutes = setOf(
+
         Screen.Home::class.qualifiedName,
+
         Screen.Search::class.qualifiedName,
+
         Screen.History::class.qualifiedName,
+
         Screen.Profile::class.qualifiedName
     )
-    val showBottomBar = currentRoute in mainRoutes || (mainRoutes.any { it != null && currentRoute?.startsWith(it) == true }) && currentUser != null
 
+    val showBottomBar =
+
+        currentUser != null &&
+
+                (
+                        currentRoute in mainRoutes ||
+
+                                mainRoutes.any {
+
+                                    it != null &&
+
+                                            currentRoute?.startsWith(it) == true
+                                }
+                        )
+
+    // Bottom sheet pilihan jenis laporan
     if (showReportChoice) {
+
         ModalBottomSheet(
-            onDismissRequest = { showReportChoice = false },
+
+            onDismissRequest = {
+
+                showReportChoice = false
+            },
+
             containerColor = Color.White,
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+
+            shape = RoundedCornerShape(
+
+                topStart = 24.dp,
+
+                topEnd = 24.dp
+            )
+
         ) {
+
             Column(
+
                 modifier = Modifier
+
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+
+                    .padding(
+                        horizontal = 20.dp,
+                        vertical = 12.dp
+                    ),
+
+                verticalArrangement =
+                    Arrangement.spacedBy(14.dp)
+
             ) {
+
                 Text(
+
                     text = "Pilih Jenis Laporan",
-                    style = MaterialTheme.typography.titleLarge,
+
+                    style =
+                        MaterialTheme.typography.titleLarge,
+
                     fontWeight = FontWeight.Bold,
+
                     color = TemuinDark
                 )
+
                 Text(
-                    text = "Pilih jenis laporan yang ingin kamu buat untuk warga kampus.",
-                    style = MaterialTheme.typography.bodySmall,
+
+                    text =
+                        "Pilih jenis laporan yang ingin kamu buat untuk warga kampus.",
+
+                    style =
+                        MaterialTheme.typography.bodySmall,
+
                     color = TemuinMuted
                 )
 
-                // Option 1: Found Item
+                // Lapor Barang Ditemukan
                 Card(
+
                     onClick = {
+
                         showReportChoice = false
-                        navController.navigate(Screen.ReportAdd)
+
+                        navController.navigate(
+                            Screen.ReportAdd
+                        )
                     },
-                    modifier = Modifier.fillMaxWidth(),
+
+                    modifier =
+                        Modifier.fillMaxWidth(),
+
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = TemuinPaleBlue)
+
+                    colors = CardDefaults.cardColors(
+
+                        containerColor = TemuinPaleBlue
+                    )
+
                 ) {
+
                     Row(
+
                         modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
+
+                        verticalAlignment =
+                            Alignment.CenterVertically
+
                     ) {
+
                         Surface(
+
                             shape = CircleShape,
+
                             color = TemuinTeal,
+
                             modifier = Modifier.size(44.dp)
+
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = Color.White)
+
+                            Box(
+
+                                contentAlignment =
+                                    Alignment.Center
+
+                            ) {
+
+                                Icon(
+
+                                    Icons.Outlined.CheckCircle,
+
+                                    contentDescription = null,
+
+                                    tint = Color.White
+                                )
                             }
                         }
+
                         Spacer(Modifier.width(14.dp))
-                        Column(modifier = Modifier.weight(1f)) {
+
+                        Column(
+
+                            modifier = Modifier.weight(1f)
+
+                        ) {
+
                             Text(
+
                                 "Lapor Barang Ditemukan",
+
                                 fontWeight = FontWeight.Bold,
+
                                 color = TemuinDark,
+
                                 fontSize = 15.sp
                             )
+
                             Text(
+
                                 "Saya menemukan barang milik orang lain di area kampus.",
+
                                 fontSize = 12.sp,
+
                                 color = TemuinMuted
                             )
                         }
                     }
                 }
 
-                // Option 2: Lost Item
+                // Lapor Barang Hilang
                 Card(
+
                     onClick = {
+
                         showReportChoice = false
-                        navController.navigate(Screen.ReportLost)
+
+                        navController.navigate(
+                            Screen.ReportLost
+                        )
                     },
-                    modifier = Modifier.fillMaxWidth(),
+
+                    modifier =
+                        Modifier.fillMaxWidth(),
+
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFE8E7))
+
+                    colors = CardDefaults.cardColors(
+
+                        containerColor =
+                            Color(0xFFFFE8E7)
+                    )
+
                 ) {
+
                     Row(
+
                         modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
+
+                        verticalAlignment =
+                            Alignment.CenterVertically
+
                     ) {
+
                         Surface(
+
                             shape = CircleShape,
+
                             color = Color(0xFFC62828),
+
                             modifier = Modifier.size(44.dp)
+
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.ErrorOutline, contentDescription = null, tint = Color.White)
+
+                            Box(
+
+                                contentAlignment =
+                                    Alignment.Center
+
+                            ) {
+
+                                Icon(
+
+                                    Icons.Outlined.ErrorOutline,
+
+                                    contentDescription = null,
+
+                                    tint = Color.White
+                                )
                             }
                         }
+
                         Spacer(Modifier.width(14.dp))
-                        Column(modifier = Modifier.weight(1f)) {
+
+                        Column(
+
+                            modifier = Modifier.weight(1f)
+
+                        ) {
+
                             Text(
+
                                 "Lapor Barang Hilang",
+
                                 fontWeight = FontWeight.Bold,
+
                                 color = TemuinDark,
+
                                 fontSize = 15.sp
                             )
+
                             Text(
+
                                 "Barang milik saya hilang atau tertinggal di area kampus.",
+
                                 fontSize = 12.sp,
+
                                 color = TemuinMuted
                             )
                         }
@@ -342,308 +673,815 @@ fun ReviewNavigation() {
     }
 
     Scaffold(
+
         bottomBar = {
-            if (showBottomBar) TemuinBottomBar(navController) { showReportChoice = true }
+
+            if (showBottomBar) {
+
+                TemuinBottomBar(navController) {
+
+                    showReportChoice = true
+                }
+            }
         }
+
     ) { innerPadding ->
 
         NavHost(
+
             navController = navController,
+
             startDestination = Screen.Login,
+
             modifier = Modifier.padding(innerPadding)
+
         ) {
+
+            // LOGIN
             composable<Screen.Login> {
+
                 LoginScreen(
+
                     viewModel = authViewModel,
+
                     onLoginSuccess = {
-                        navController.navigate(Screen.Home) {
-                            popUpTo<Screen.Login> { inclusive = true }
+
+                        navController.navigate(
+                            Screen.Home
+                        ) {
+
+                            popUpTo<Screen.Login> {
+
+                                inclusive = true
+                            }
                         }
                     },
+
                     onNavigateRegister = {
-                        navController.navigate(Screen.Register)
+
+                        navController.navigate(
+                            Screen.Register
+                        )
                     }
                 )
             }
 
+            // REGISTER
             composable<Screen.Register> {
+
                 RegisterScreen(
+
                     viewModel = authViewModel,
+
                     onRegisterSuccess = {
-                        navController.navigate(Screen.Home) {
-                            popUpTo<Screen.Login> { inclusive = true }
+
+                        navController.navigate(
+                            Screen.Home
+                        ) {
+
+                            popUpTo<Screen.Login> {
+
+                                inclusive = true
+                            }
                         }
                     },
+
                     onNavigateLogin = {
+
                         navController.popBackStack()
                     }
                 )
             }
 
+            // SEARCH
             composable<Screen.Search> {
+
                 SearchScreen(
-                    viewModel = reportViewModel,
-                    userId = currentUserId,
-                    onReportClick = { reportId ->
-                        navController.navigate(Screen.ReportDetail(reportId))
-                    }
-                )
-            }
 
-            composable<Screen.History> { historyEntry ->
-                val route: Screen.History = historyEntry.toRoute()
-                HistoryScreen(
-                    reportViewModel = reportViewModel,
-                    claimViewModel = claimViewModel,
-                    userId = currentUserId,
-                    initialTab = route.tab,
-                    onReportClick = { reportId ->
-                        navController.navigate(Screen.ReportProgress(reportId))
-                    },
-                    onClaimClick = { claimId ->
-                        navController.navigate(Screen.ClaimDetail(claimId))
-                    }
-                )
-            }
-
-            composable<Screen.ReportProgress> { entry ->
-                val route: Screen.ReportProgress = entry.toRoute()
-                ReportProgressScreen(
                     viewModel = reportViewModel,
-                    claimViewModel = claimViewModel,
-                    reviewViewModel = reviewViewModel,
-                    reportId = route.reportId,
-                    ownerId = currentUserId,
-                    onBack = { navController.popBackStack() },
-                    onRate = { rep: Report ->
-                        val recipientId = if (rep.ownerId == currentUserId) "user-target" else rep.ownerId
-                        val recipientName = if (rep.ownerId == currentUserId) "Pengguna Lain" else rep.ownerName
-                        val role = if (rep.ownerId == currentUserId) ReviewRole.REPORTER else ReviewRole.CLAIMANT
+
+                    userId = currentUserId,
+
+                    onReportClick = { reportId ->
+
                         navController.navigate(
-                            Screen.ReviewForm(
-                                role = role.name,
-                                reportId = rep.id,
-                                itemName = rep.itemName,
-                                recipientId = recipientId,
-                                recipientName = recipientName
+
+                            Screen.ReportDetail(
+                                reportId
                             )
                         )
                     }
                 )
             }
 
-            profileFavoriteGraph(
-                navController,
-                profileViewModel,
-                favoriteViewModel,
-                currentUserId,
-                currentUser,
-                onLogout = {
-                    authViewModel.logout()
-                    navController.navigate(Screen.Login) {
-                        popUpTo(0) { inclusive = true }
+            // HISTORY
+            composable<Screen.History> { historyEntry ->
+
+                val route: Screen.History =
+                    historyEntry.toRoute()
+
+                HistoryScreen(
+
+                    reportViewModel =
+                        reportViewModel,
+
+                    claimViewModel =
+                        claimViewModel,
+
+                    userId = currentUserId,
+
+                    initialTab = route.tab,
+
+                    onReportClick = { reportId ->
+
+                        navController.navigate(
+
+                            Screen.ReportProgress(
+                                reportId
+                            )
+                        )
+                    },
+
+                    onClaimClick = { claimId ->
+
+                        navController.navigate(
+
+                            Screen.ClaimDetail(
+                                claimId
+                            )
+                        )
                     }
-                }
+                )
+            }
+
+            // REPORT PROGRESS
+            composable<Screen.ReportProgress> { entry ->
+
+                val route: Screen.ReportProgress =
+                    entry.toRoute()
+
+                ReportProgressScreen(
+
+                    viewModel = reportViewModel,
+
+                    claimViewModel = claimViewModel,
+
+                    reviewViewModel = reviewViewModel,
+
+                    reportId = route.reportId,
+
+                    ownerId = currentUserId,
+
+                    onBack = {
+
+                        navController.popBackStack()
+                    },
+
+                    onRate = { report ->
+
+                        openReviewForReport(report)
+                    }
+                )
+            }
+
+            // PROFILE & FAVORITE
+            profileFavoriteGraph(
+
+                navController = navController,
+
+                profileViewModel = profileViewModel,
+
+                favoriteViewModel = favoriteViewModel,
+
+                userId = currentUserId,
+
+                currentUser = currentUser,
+
+                onLogout = {
+
+                    reviewViewModel.clearState()
+
+                    authViewModel.logout()
+
+                    navController.navigate(
+                        Screen.Login
+                    ) {
+
+                        popUpTo(0) {
+
+                            inclusive = true
+                        }
+                    }
+                },
+
+                reviewViewModel = reviewViewModel
             )
 
+            // REPORT GRAPH
             reportGraph(
+
                 navController = navController,
+
                 reportViewModel = reportViewModel,
+
                 favoriteViewModel = favoriteViewModel,
+
                 reviewViewModel = reviewViewModel,
+
                 userId = currentUserId,
+
                 userName = activeUserName,
+
                 defaultContact = activeUserPhone,
-                onIncomingClaims = { report -> navController.navigate(Screen.ReportProgress(report.id)) },
-                onRate = { report ->
-                    val recipientId = if (report.ownerId == currentUserId) targetUserId else report.ownerId
-                    val recipientName = if (report.ownerId == currentUserId) targetUserName else report.ownerName
-                    val role = if (report.ownerId == currentUserId) ReviewRole.REPORTER else ReviewRole.CLAIMANT
+
+                onIncomingClaims = { report ->
+
                     navController.navigate(
-                        Screen.ReviewForm(
-                            role = role.name,
-                            reportId = report.id,
-                            itemName = report.itemName,
-                            recipientId = recipientId,
-                            recipientName = recipientName
+
+                        Screen.ReportProgress(
+                            report.id
                         )
                     )
+                },
+
+                onRate = { report ->
+
+                    openReviewForReport(report)
                 }
             )
 
+            // INCOMING CLAIMS
             composable<Screen.IncomingClaims> {
+
                 IncomingClaimsScreen(
+
                     viewModel = claimViewModel,
+
                     ownerId = currentUserId,
-                    onBack = { navController.popBackStack() }
+
+                    onBack = {
+
+                        navController.popBackStack()
+                    }
                 )
             }
 
-            composable<Screen.ClaimDetail> { backStackEntry ->
-                val route: Screen.ClaimDetail = backStackEntry.toRoute()
-                val claim = claimViewModel.claims.value.firstOrNull { it.id == route.claimId }
-                val reviewState by reviewViewModel.uiState.collectAsState()
-                val isClaimReviewed = reviewState.writtenReviews.any { it.reportId == (claim?.itemId ?: "") || it.reportId == (claim?.id ?: "") }
+            // CLAIM DETAIL
+            composable<Screen.ClaimDetail> { entry ->
+
+                val route: Screen.ClaimDetail =
+                    entry.toRoute()
+
+                val claims by claimViewModel.claims
+
+                val incoming by
+                claimViewModel.incomingClaims
+
+                val selected by
+                claimViewModel.selectedClaim
+
+                val claim =
+
+                    selected?.takeIf {
+
+                        it.id == route.claimId
+                    }
+
+                        ?: (claims + incoming)
+
+                            .firstOrNull {
+
+                                it.id == route.claimId
+                            }
+
+                LaunchedEffect(route.claimId) {
+
+                    claimViewModel.getClaimById(
+                        route.claimId
+                    )
+                }
+
+                LaunchedEffect(claim?.handoverConfirmed) {
+
+                    if (claim?.handoverConfirmed == true) {
+
+                        reportViewModel.load(
+                            currentUserId
+                        )
+                    }
+                }
+
+                val reviewState by
+
+                reviewViewModel.uiState.collectAsState()
+
                 ClaimDetailScreen(
+
                     claim = claim,
-                    alreadyReviewed = isClaimReviewed,
+
+                    alreadyReviewed =
+
+                        reviewState.writtenReviews.any {
+
+                            it.claimId == route.claimId
+                        },
+
                     onConfirmReceipt = {
-                        claimViewModel.confirmHandover(route.claimId)
-                        claimViewModel.loadClaims(currentUserId)
-                        claim?.let { reportViewModel.markCompleted(it.itemId) }
+
+                        claimViewModel.confirmHandover(
+                            route.claimId
+                        )
                     },
+
                     onRate = {
-                        val recipientId = if (claim?.reportOwnerId == currentUserId) claim.userId ?: targetUserId else claim?.reportOwnerId ?: targetUserId
-                        val recipientName = if (claim?.reportOwnerId == currentUserId) "Pengaju Klaim" else claim?.reportOwnerName ?: targetUserName
-                        navController.navigate(
-                            Screen.ReviewForm(
-                                role = ReviewRole.CLAIMANT.name,
-                                reportId = claim?.itemId ?: "",
-                                itemName = claim?.itemName ?: "",
-                                recipientId = recipientId,
-                                recipientName = recipientName
+
+                        val reviewRoute = claim?.let {
+
+                            createReviewRoute(
+
+                                it,
+
+                                currentUserId
                             )
-                        )
+                        }
+
+                        if (reviewRoute != null) {
+
+                            navController.navigate(
+                                reviewRoute
+                            )
+
+                        } else {
+
+                            Toast.makeText(
+
+                                context,
+
+                                "Klaim belum selesai atau tidak valid.",
+
+                                Toast.LENGTH_SHORT
+
+                            ).show()
+                        }
                     },
-                    onBack = { navController.popBackStack() }
+
+                    onBack = {
+
+                        navController.popBackStack()
+                    }
                 )
             }
 
+            // CLAIM FORM
             composable<Screen.ClaimForm> { backStackEntry ->
-                val route: Screen.ClaimForm = backStackEntry.toRoute()
-                val itemName = route.itemName.ifBlank { "Barang Temuan" }
+
+                val route: Screen.ClaimForm =
+                    backStackEntry.toRoute()
+
+                val itemName = route.itemName.ifBlank {
+
+                    "Barang Temuan"
+                }
+
                 ClaimFormScreen(
+
                     itemName = itemName,
+
                     onSubmit = { description ->
-                        val found = claimViewModel.foundItems.value.firstOrNull { it.name == itemName }
-                        claimViewModel.submitClaim(
-                            Claim(
-                                id = "CLM-${System.currentTimeMillis()}",
-                                userId = currentUserId,
-                                itemId = found?.id ?: itemName,
-                                itemName = itemName,
-                                claimDescription = description,
-                                claimDate = java.time.LocalDate.now().toString(),
-                                reportOwnerId = found?.ownerId ?: targetUserId,
-                                reportOwnerName = found?.finderName ?: targetUserName,
-                                claimantName = activeUserName
+
+                        val found = claimViewModel
+
+                            .foundItems.value
+
+                            .firstOrNull {
+
+                                it.id == route.reportId
+                            }
+
+                        if (
+
+                            found == null ||
+
+                            currentUserId.isBlank()
+
+                        ) {
+
+                            Toast.makeText(
+
+                                context,
+
+                                "Laporan tidak ditemukan.",
+
+                                Toast.LENGTH_SHORT
+
+                            ).show()
+
+                        } else {
+
+                            claimViewModel.submitClaim(
+
+                                Claim(
+
+                                    id = "CLM-${System.currentTimeMillis()}",
+
+                                    userId = currentUserId,
+
+                                    itemId = found.id,
+
+                                    itemName = itemName,
+
+                                    claimDescription = description,
+
+                                    claimDate =
+                                        java.time.LocalDate.now()
+                                            .toString(),
+
+                                    reportOwnerId =
+                                        found.ownerId,
+
+                                    reportOwnerName =
+                                        found.finderName,
+
+                                    claimantName =
+                                        activeUserName
+                                )
                             )
-                        )
-                        navController.navigate(Screen.History()) { popUpTo(Screen.Home) }
+
+                            navController.navigate(
+                                Screen.History()
+                            ) {
+
+                                popUpTo(Screen.Home)
+                            }
+                        }
                     },
-                    onBack = { navController.popBackStack() }
+
+                    onBack = {
+
+                        navController.popBackStack()
+                    }
                 )
             }
 
+            // HOME
             composable<Screen.Home> {
-                val favState by favoriteViewModel.uiState.collectAsState()
+
+                val favState by
+
+                favoriteViewModel.uiState.collectAsState()
+
                 val userClaims by claimViewModel.claims
+
                 HomeScreen(
+
                     viewModel = reportViewModel,
+
                     userId = currentUserId,
+
                     userName = activeUserName,
-                    avatarUrl = profileState.profile?.avatarUrl,
+
+                    avatarUrl =
+                        profileState.profile?.avatarUrl,
+
                     onReportClick = { reportId ->
-                        navController.navigate(Screen.ReportDetail(reportId))
+
+                        navController.navigate(
+
+                            Screen.ReportDetail(
+                                reportId
+                            )
+                        )
                     },
+
                     onEditClick = { reportId ->
-                        navController.navigate(Screen.ReportEdit(reportId))
+
+                        navController.navigate(
+
+                            Screen.ReportEdit(
+                                reportId
+                            )
+                        )
                     },
+
                     onCreateClick = {
+
                         showReportChoice = true
                     },
-                    onProgressClick = { reportId -> navController.navigate(Screen.ReportProgress(reportId)) },
-                    onClaimClick = { claimId -> navController.navigate(Screen.ClaimDetail(claimId)) },
-                    onProfileClick = { navController.navigate(Screen.Profile) },
-                    claims = userClaims,
-                    favoriteIds = favState.favoriteIds,
-                    onToggleFavorite = { reportId -> favoriteViewModel.toggle(currentUserId, reportId) }
-                )
-            }
 
-            composable<Screen.UserReviews> {
-                UserReviewsScreen(
-                    viewModel = reviewViewModel,
-                    currentUserId = currentUserId,
-                    targetUserId = targetUserId,
-                    targetUserName = targetUserName,
-                    targetNim = "245150400111022",
-                    targetStudy = "Sistem Informasi '23",
-                    reviewContext = demoContext,
-                    canWriteReview = true,
-                    onBack = { navController.popBackStack() },
-                    onWriteReview = { context ->
+                    onProgressClick = { reportId ->
+
                         navController.navigate(
-                            Screen.ReviewForm(
-                                role = context.role.name,
-                                reportId = context.reportId,
-                                itemName = context.itemName
+
+                            Screen.ReportProgress(
+                                reportId
                             )
                         )
                     },
-                    onEditReview = { review ->
-                        navController.navigate(Screen.ReviewForm(reviewId = review.id))
-                    }
-                )
-            }
 
-            composable<Screen.MyReceivedReviews> {
-                MyReceivedReviewsScreen(
-                    viewModel = reviewViewModel,
-                    currentUserId = currentUserId,
-                    currentUserName = activeUserName,
-                    currentNim = currentNim,
-                    currentStudy = currentStudy,
-                    onBack = { navController.popBackStack() },
-                    onEditReview = { review ->
-                        navController.navigate(Screen.ReviewForm(reviewId = review.id))
+                    onClaimClick = { claimId ->
+
+                        navController.navigate(
+
+                            Screen.ClaimDetail(
+                                claimId
+                            )
+                        )
                     },
-                    onViewWrittenReviews = {
-                        navController.navigate(Screen.MyWrittenReviews)
+
+                    onProfileClick = {
+
+                        navController.navigate(
+                            Screen.Profile
+                        )
+                    },
+
+                    claims = userClaims,
+
+                    favoriteIds =
+                        favState.favoriteIds,
+
+                    onToggleFavorite = { reportId ->
+
+                        favoriteViewModel.toggle(
+
+                            currentUserId,
+
+                            reportId
+                        )
                     }
                 )
             }
 
-            composable<Screen.MyWrittenReviews> {
-                MyWrittenReviewsScreen(
+            // ULASAN PENGGUNA LAIN
+            composable<Screen.UserReviews> { entry ->
+
+                val route: Screen.UserReviews =
+                    entry.toRoute()
+
+                UserReviewsScreen(
+
                     viewModel = reviewViewModel,
+
                     currentUserId = currentUserId,
-                    currentUserName = activeUserName,
-                    onBack = { navController.popBackStack() },
+
+                    targetUserId = route.targetUserId,
+
+                    targetUserName =
+                        route.targetUserName.ifBlank {
+
+                            "Pengguna Temuin"
+                        },
+
+                    targetNim = "-",
+
+                    targetStudy = "-",
+
+                    reviewContext = null,
+
+                    canWriteReview = false,
+
+                    onBack = {
+
+                        navController.popBackStack()
+                    },
+
+                    onWriteReview = {},
+
                     onEditReview = { review ->
-                        navController.navigate(Screen.ReviewForm(reviewId = review.id))
+
+                        if (
+                            review.reviewerId ==
+                            currentUserId
+                        ) {
+
+                            navController.navigate(
+
+                                Screen.ReviewForm(
+                                    reviewId = review.id
+                                )
+                            )
+                        }
                     }
                 )
             }
 
-            composable<Screen.ReviewForm> { entry ->
-                val route: Screen.ReviewForm = entry.toRoute()
-                val reviewId = route.reviewId
-                val existingReview = reviewId?.let { reviewViewModel.getReviewById(it) }
-                val role = runCatching { ReviewRole.valueOf(route.role) }.getOrNull() ?: existingReview?.targetRole ?: demoContext.role
+            // ULASAN YANG DITERIMA
+            composable<Screen.MyReceivedReviews> {
 
-                val context = existingReview?.let {
-                    ReviewContext(it.targetRole, it.reportId, it.itemName)
-                } ?: ReviewContext(
-                    role,
-                    route.reportId.ifBlank { demoContext.reportId },
-                    route.itemName.ifBlank { demoContext.itemName }
-                )
+                MyReceivedReviewsScreen(
 
-                ReviewFormScreen(
                     viewModel = reviewViewModel,
+
                     currentUserId = currentUserId,
+
                     currentUserName = activeUserName,
-                    targetUserId = existingReview?.reviewedUserId ?: route.recipientId.ifBlank { targetUserId },
-                    targetUserName = existingReview?.reviewedUserName ?: route.recipientName.ifBlank { targetUserName },
-                    reviewContext = context,
-                    existingReview = existingReview,
-                    onBack = { navController.popBackStack() },
-                    onSubmitted = { navController.popBackStack() }
+
+                    currentNim = currentNim,
+
+                    currentStudy = currentStudy,
+
+                    onBack = {
+
+                        navController.popBackStack()
+                    },
+
+                    onEditReview = { review ->
+
+                        navController.navigate(
+
+                            Screen.ReviewForm(
+                                reviewId = review.id
+                            )
+                        )
+                    },
+
+                    onViewWrittenReviews = {
+
+                        navController.navigate(
+                            Screen.MyWrittenReviews
+                        )
+                    }
                 )
+            }
+
+            // ULASAN YANG DITULIS
+            composable<Screen.MyWrittenReviews> {
+
+                MyWrittenReviewsScreen(
+
+                    viewModel = reviewViewModel,
+
+                    currentUserId = currentUserId,
+
+                    currentUserName = activeUserName,
+
+                    onBack = {
+
+                        navController.popBackStack()
+                    },
+
+                    onEditReview = { review ->
+
+                        navController.navigate(
+
+                            Screen.ReviewForm(
+                                reviewId = review.id
+                            )
+                        )
+                    }
+                )
+            }
+
+            // FORM TAMBAH & EDIT REVIEW
+            composable<Screen.ReviewForm> { entry ->
+
+                val route: Screen.ReviewForm =
+                    entry.toRoute()
+
+                val state by
+
+                reviewViewModel.uiState.collectAsState()
+
+                val existing = route.reviewId?.let { id ->
+
+                    state.writtenReviews.firstOrNull {
+
+                        it.id == id
+                    }
+                }
+
+                val role = existing?.targetRole
+
+                    ?: runCatching {
+
+                        ReviewRole.valueOf(route.role)
+
+                    }.getOrNull()
+
+                val recipientId =
+
+                    existing?.reviewedUserId
+
+                        ?: route.recipientId
+
+                val reportId =
+
+                    existing?.reportId
+
+                        ?: route.reportId
+
+                val claimId =
+
+                    existing?.claimId
+
+                        ?: route.claimId
+
+                if (
+
+                    role == null ||
+
+                    currentUserId.isBlank() ||
+
+                    recipientId.isBlank() ||
+
+                    recipientId == currentUserId ||
+
+                    reportId.isBlank() ||
+
+                    (
+                            route.reviewId != null &&
+
+                                    existing == null
+                            ) ||
+
+                    (
+                            route.reviewId == null &&
+
+                                    claimId.isBlank()
+                            )
+
+                ) {
+
+                    Column(
+
+                        modifier = Modifier.fillMaxSize(),
+
+                        horizontalAlignment =
+                            Alignment.CenterHorizontally,
+
+                        verticalArrangement =
+                            Arrangement.Center
+
+                    ) {
+
+                        Text(
+                            "Data ulasan tidak ditemukan."
+                        )
+
+                        Spacer(
+                            Modifier.height(12.dp)
+                        )
+
+                        androidx.compose.material3.Button(
+
+                            onClick = {
+
+                                navController.popBackStack()
+                            }
+
+                        ) {
+
+                            Text("Kembali")
+                        }
+                    }
+
+                } else {
+
+                    ReviewFormScreen(
+
+                        viewModel = reviewViewModel,
+
+                        currentUserId = currentUserId,
+
+                        currentUserName = activeUserName,
+
+                        targetUserId = recipientId,
+
+                        targetUserName =
+
+                            existing?.reviewedUserName
+
+                                ?: route.recipientName,
+
+                        reviewContext = ReviewContext(
+
+                            role = role,
+
+                            reportId = reportId,
+
+                            itemName =
+
+                                existing?.itemName
+
+                                    ?: route.itemName,
+
+                            claimId = claimId
+                        ),
+
+                        existingReview = existing,
+
+                        onBack = {
+
+                            navController.popBackStack()
+                        },
+
+                        onSubmitted = {
+
+                            navController.popBackStack()
+                        }
+                    )
+                }
             }
         }
     }
 }
-}
-

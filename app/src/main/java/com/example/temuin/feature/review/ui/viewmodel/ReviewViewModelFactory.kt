@@ -1,81 +1,29 @@
-
 package com.example.temuin.feature.review.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import com.example.temuin.feature.review.data.model.Review
+import androidx.lifecycle.ViewModelProvider
 import com.example.temuin.feature.review.data.repository.ReviewRepository
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 
-data class ReviewUiState(
-    val reviews: List<Review> = emptyList(),
-    val writtenReviews: List<Review> = emptyList()
-)
-
-class ReviewViewModel(
+class ReviewViewModelFactory(
     private val repository: ReviewRepository
-) : ViewModel() {
+) : ViewModelProvider.Factory {
 
-    private val _uiState = MutableStateFlow(ReviewUiState())
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(
+        modelClass: Class<T>
+    ): T {
 
-    val uiState: StateFlow<ReviewUiState> =
-        _uiState.asStateFlow()
+        if (
+            modelClass.isAssignableFrom(
+                ReviewViewModel::class.java
+            )
+        ) {
 
-    // Memuat ulasan yang diterima
-    fun loadReviews(userId: String) {
-        _uiState.value = _uiState.value.copy(
-            reviews = repository.getReviewsForUser(userId)
+            return ReviewViewModel(repository) as T
+        }
+
+        throw IllegalArgumentException(
+            "Unknown ViewModel class"
         )
-    }
-
-    // Memuat ulasan yang diberikan
-    fun loadWrittenReviews(userId: String) {
-        _uiState.value = _uiState.value.copy(
-            writtenReviews = repository.getReviewsWrittenBy(userId)
-        )
-    }
-
-    fun getReviewById(id: String): Review? {
-        return repository.getReviewById(id)
-    }
-
-    fun addReview(
-        review: Review,
-        onComplete: () -> Unit
-    ) {
-        viewModelScope.launch {
-            repository.addReview(review)
-
-            loadReviews(review.reviewedUserId)
-            loadWrittenReviews(review.reviewerId)
-
-            onComplete()
-        }
-    }
-
-    fun updateReview(
-        review: Review,
-        onComplete: () -> Unit
-    ) {
-        viewModelScope.launch {
-            repository.updateReview(review)
-
-            loadReviews(review.reviewedUserId)
-            loadWrittenReviews(review.reviewerId)
-
-            onComplete()
-        }
-    }
-
-    fun deleteReview(review: Review) {
-        viewModelScope.launch {
-            repository.deleteReview(review.id)
-
-            loadReviews(review.reviewedUserId)
-            loadWrittenReviews(review.reviewerId)
-        }
     }
 }

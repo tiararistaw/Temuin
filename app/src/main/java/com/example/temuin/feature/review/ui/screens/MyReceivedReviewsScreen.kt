@@ -1,4 +1,3 @@
-
 package com.example.temuin.feature.review.ui.screens
 
 import androidx.compose.foundation.background
@@ -19,6 +18,7 @@ import com.example.temuin.feature.review.data.model.ReviewRole
 import com.example.temuin.feature.review.ui.components.*
 import com.example.temuin.feature.review.ui.viewmodel.ReviewViewModel
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MyReceivedReviewsScreen(
     viewModel: ReviewViewModel,
@@ -28,10 +28,30 @@ fun MyReceivedReviewsScreen(
     currentStudy: String,
     onBack: () -> Unit,
     onEditReview: (Review) -> Unit = {},
-    onViewWrittenReviews: () -> Unit,
+    onViewWrittenReviews: () -> Unit
 ) {
 
     val uiState by viewModel.uiState.collectAsState()
+
+    uiState.error?.let { message ->
+
+        AlertDialog(
+            onDismissRequest = viewModel::clearError,
+            title = {
+                Text("Ulasan gagal diproses")
+            },
+            text = {
+                Text(message)
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = viewModel::clearError
+                ) {
+                    Text("OK")
+                }
+            }
+        )
+    }
 
     var selectedRating by remember {
         mutableStateOf<Int?>(null)
@@ -41,16 +61,13 @@ fun MyReceivedReviewsScreen(
         mutableStateOf("Semua")
     }
 
-    var reviewToDelete by remember {
-        mutableStateOf<Review?>(null)
-    }
-
     // Mengambil ulasan pengguna yang sedang login
     LaunchedEffect(currentUserId) {
-        viewModel.loadReviews(currentUserId)
-    }
 
-    LaunchedEffect(currentUserId) {
+        viewModel.loadReviews(currentUserId)
+
+        viewModel.loadReceivedReviews(currentUserId)
+
         viewModel.loadWrittenReviews(currentUserId)
     }
 
@@ -58,17 +75,33 @@ fun MyReceivedReviewsScreen(
         it.reviewedUserId == currentUserId
     }
 
+    // Mengambil tag reputasi dari ulasan asli
+    val reputationTags = receivedReviews
+        .flatMap { it.tags }
+        .groupingBy { it }
+        .eachCount()
+        .entries
+        .sortedByDescending { it.value }
+        .take(4)
+        .map { it.key }
+
     // Filter berdasarkan peran dan rating
     val filteredReviews = receivedReviews.filter { review ->
 
         val matchesRating =
-            (selectedRating == null) ||
-                    (review.rating == selectedRating)
+            selectedRating == null ||
+                    review.rating == selectedRating
 
         val matchesRole =
-            (selectedRole == "Semua") ||
-                    ((selectedRole == "Sebagai Pelapor") && (review.targetRole == ReviewRole.REPORTER)) ||
-                    ((selectedRole == "Sebagai Pengaju") && (review.targetRole == ReviewRole.CLAIMANT))
+            selectedRole == "Semua" ||
+                    (
+                            selectedRole == "Sebagai Pelapor" &&
+                                    review.targetRole == ReviewRole.REPORTER
+                            ) ||
+                    (
+                            selectedRole == "Sebagai Pengaju" &&
+                                    review.targetRole == ReviewRole.CLAIMANT
+                            )
 
         matchesRating && matchesRole
     }
@@ -89,7 +122,7 @@ fun MyReceivedReviewsScreen(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 horizontal = 16.dp,
-                vertical = 12.dp,
+                vertical = 12.dp
             ),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
@@ -101,7 +134,7 @@ fun MyReceivedReviewsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
 
                     InitialAvatar(
@@ -116,12 +149,14 @@ fun MyReceivedReviewsScreen(
                     ) {
 
                         Row(
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment =
+                                Alignment.CenterVertically
                         ) {
 
                             Text(
                                 text = currentUserName,
-                                style = MaterialTheme.typography.titleMedium,
+                                style =
+                                    MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
 
@@ -131,13 +166,15 @@ fun MyReceivedReviewsScreen(
                         Text(
                             text = currentNim,
                             color = TemuinMuted,
-                            style = MaterialTheme.typography.bodySmall
+                            style =
+                                MaterialTheme.typography.bodySmall
                         )
 
                         Text(
                             text = currentStudy,
                             color = TemuinMuted,
-                            style = MaterialTheme.typography.bodySmall
+                            style =
+                                MaterialTheme.typography.bodySmall
                         )
                     }
                 }
@@ -145,6 +182,7 @@ fun MyReceivedReviewsScreen(
 
             // NAVIGASI ULASAN YANG DIBERIKAN
             item {
+
                 OutlinedButton(
                     onClick = onViewWrittenReviews,
                     modifier = Modifier.fillMaxWidth(),
@@ -153,12 +191,14 @@ fun MyReceivedReviewsScreen(
                         contentColor = TemuinTeal
                     )
                 ) {
+
                     Text("Lihat Ulasan yang Saya Berikan")
                 }
             }
 
-            // CARD REPUTASI KAMPUS
+            // CARD REPUTASI
             item {
+
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
@@ -166,13 +206,17 @@ fun MyReceivedReviewsScreen(
                         containerColor = Color.White
                     )
                 ) {
+
                     Column(
                         modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement =
+                            Arrangement.spacedBy(12.dp)
                     ) {
+
                         Text(
                             text = "Reputasi Pengguna",
-                            style = MaterialTheme.typography.titleMedium,
+                            style =
+                                MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
 
@@ -181,19 +225,25 @@ fun MyReceivedReviewsScreen(
                             compact = true
                         )
 
-                        HorizontalDivider(
-                            color = Color(0xFFEFEFEF)
-                        )
+                        if (reputationTags.isNotEmpty()) {
 
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            ReputationBadge("Sangat Responsif")
-                            ReputationBadge("Tepat Waktu")
-                            ReputationBadge("Komunikasi Jelas")
-                            ReputationBadge("Jujur & Amanah")
+                            HorizontalDivider(
+                                color = Color(0xFFEFEFEF)
+                            )
+
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement =
+                                    Arrangement.spacedBy(8.dp),
+                                verticalArrangement =
+                                    Arrangement.spacedBy(8.dp)
+                            ) {
+
+                                reputationTags.forEach { tag ->
+
+                                    ReputationBadge(tag)
+                                }
+                            }
                         }
                     }
                 }
@@ -204,7 +254,8 @@ fun MyReceivedReviewsScreen(
 
                 Text(
                     text = "Peran",
-                    style = MaterialTheme.typography.titleSmall,
+                    style =
+                        MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -214,7 +265,8 @@ fun MyReceivedReviewsScreen(
 
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement =
+                        Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(end = 4.dp)
                 ) {
 
@@ -222,15 +274,17 @@ fun MyReceivedReviewsScreen(
                         listOf(
                             "Semua",
                             "Sebagai Pelapor",
-                            "Sebagai Pengaju",
+                            "Sebagai Pengaju"
                         )
                     ) { label ->
 
                         FilterChip(
                             selected = selectedRole == label,
+
                             onClick = {
                                 selectedRole = label
                             },
+
                             label = {
                                 Text(
                                     text = label,
@@ -247,37 +301,42 @@ fun MyReceivedReviewsScreen(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement =
+                        Arrangement.SpaceBetween,
+                    verticalAlignment =
+                        Alignment.CenterVertically
                 ) {
 
                     Text(
                         text = "Rating",
-                        style = MaterialTheme.typography.titleSmall,
+                        style =
+                            MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold
                     )
 
                     Text(
                         text = "${filteredReviews.size} ulasan",
                         color = TemuinMuted,
-                        style = MaterialTheme.typography.bodySmall
+                        style =
+                            MaterialTheme.typography.bodySmall
                     )
                 }
             }
 
-            // FILTER RATING MENGGUNAKAN LAZYROW
+            // FILTER RATING
             item {
 
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement =
+                        Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(
                         end = 8.dp
                     )
                 ) {
 
                     val ratingOptions = listOf(
-                        null, 5, 4, 3, 2, 1,
+                        null, 5, 4, 3, 2, 1
                     )
 
                     items(
@@ -300,16 +359,33 @@ fun MyReceivedReviewsScreen(
                                     } else {
                                         "$rating ★"
                                     },
-                                    maxLines = 1,
+                                    maxLines = 1
                                 )
-                            },
+                            }
                         )
                     }
                 }
             }
 
-            // DAFTAR CARD ULASAN MENGGUNAKAN LAZYCOLUMN
-            if (filteredReviews.isEmpty()) {
+            // LOADING
+            if (uiState.isLoading) {
+
+                item {
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(28.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+
+                        CircularProgressIndicator(
+                            color = TemuinTeal
+                        )
+                    }
+                }
+
+            } else if (filteredReviews.isEmpty()) {
 
                 item {
 
@@ -330,12 +406,18 @@ fun MyReceivedReviewsScreen(
 
                             Text(
                                 text = if (receivedReviews.isEmpty()) {
+
                                     "Belum ada ulasan yang diterima."
+
                                 } else {
+
                                     "Tidak ada ulasan dengan filter tersebut."
                                 },
+
                                 color = TemuinMuted,
-                                style = MaterialTheme.typography.bodyMedium
+
+                                style =
+                                    MaterialTheme.typography.bodyMedium
                             )
                         }
                     }
@@ -343,77 +425,29 @@ fun MyReceivedReviewsScreen(
 
             } else {
 
+                // DAFTAR ULASAN YANG DITERIMA
                 items(
                     items = filteredReviews,
                     key = { it.id }
                 ) { review ->
 
                     ReviewCard(
+
                         review = review,
+
                         currentUserId = currentUserId,
 
-                        onEdit = {
-                            onEditReview(review)
-                        },
+                        showActions = false,
 
-                        onDelete = {
-                            reviewToDelete = review
-                        }
+                        onEdit = {},
+
+                        onDelete = {}
                     )
                 }
             }
         }
     }
-
-    // DIALOG KONFIRMASI HAPUS
-    reviewToDelete?.let { review ->
-
-        AlertDialog(
-            onDismissRequest = {
-                reviewToDelete = null
-            },
-
-            title = {
-                Text("Hapus ulasan?")
-            },
-
-            text = {
-                Text(
-                    "Apakah kamu yakin ingin menghapus ulasan ini?"
-                )
-            },
-
-            confirmButton = {
-
-                TextButton(
-                    onClick = {
-                        viewModel.deleteReview(review)
-                        reviewToDelete = null
-                    }
-                ) {
-
-                    Text(
-                        "Hapus",
-                        color = Color(0xFFB84B4B)
-                    )
-                }
-            },
-
-            dismissButton = {
-
-                TextButton(
-                    onClick = {
-                        reviewToDelete = null
-                    }
-                ) {
-
-                    Text("Batal")
-                }
-            }
-        )
-    }
 }
-
 
 // BADGE REPUTASI
 @Composable
@@ -421,7 +455,7 @@ private fun ReputationBadge(text: String) {
 
     Surface(
         color = TemuinLavender,
-        shape = RoundedCornerShape(50),
+        shape = RoundedCornerShape(50)
     ) {
 
         Text(
@@ -431,7 +465,7 @@ private fun ReputationBadge(text: String) {
                 vertical = 6.dp
             ),
             color = Color(0xFF344054),
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall
         )
     }
 }

@@ -24,23 +24,54 @@ fun MyWrittenReviewsScreen(
     onBack: () -> Unit,
     onEditReview: (Review) -> Unit
 ) {
+
     val uiState by viewModel.uiState.collectAsState()
 
+    uiState.error?.let { message ->
+
+        AlertDialog(
+            onDismissRequest = viewModel::clearError,
+
+            title = {
+                Text("Ulasan gagal diproses")
+            },
+
+            text = {
+                Text(message)
+            },
+
+            confirmButton = {
+
+                TextButton(
+                    onClick = viewModel::clearError
+                ) {
+                    Text("OK")
+                }
+            }
+        )
+    }
+
     var reviewToDelete by remember {
+
         mutableStateOf<Review?>(null)
     }
 
     LaunchedEffect(currentUserId) {
+
         viewModel.loadWrittenReviews(currentUserId)
     }
 
-    val writtenReviews = uiState.writtenReviews
+    val writtenReviews = uiState.writtenReviews.filter {
+
+        it.reviewerId == currentUserId
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(TemuinBackground)
     ) {
+
         ReviewTopBar(
             title = "Riwayat Ulasan",
             onBack = onBack
@@ -52,9 +83,12 @@ fun MyWrittenReviewsScreen(
                 horizontal = 18.dp,
                 vertical = 16.dp
             ),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement =
+                Arrangement.spacedBy(14.dp)
         ) {
+
             item {
+
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
@@ -63,13 +97,17 @@ fun MyWrittenReviewsScreen(
                     ),
                     elevation = CardDefaults.cardElevation(1.dp)
                 ) {
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalAlignment =
+                            Alignment.CenterVertically,
+                        horizontalArrangement =
+                            Arrangement.spacedBy(12.dp)
                     ) {
+
                         InitialAvatar(
                             name = currentUserName,
                             size = 46
@@ -77,18 +115,22 @@ fun MyWrittenReviewsScreen(
 
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                            verticalArrangement =
+                                Arrangement.spacedBy(3.dp)
                         ) {
+
                             Text(
                                 text = currentUserName,
                                 fontWeight = FontWeight.SemiBold,
-                                style = MaterialTheme.typography.titleSmall
+                                style =
+                                    MaterialTheme.typography.titleSmall
                             )
 
                             Text(
                                 text = "Total ulasan yang diberikan",
                                 color = TemuinMuted,
-                                style = MaterialTheme.typography.labelSmall
+                                style =
+                                    MaterialTheme.typography.labelSmall
                             )
                         }
 
@@ -96,13 +138,15 @@ fun MyWrittenReviewsScreen(
                             text = "${writtenReviews.size}",
                             color = TemuinTeal,
                             fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.headlineMedium
+                            style =
+                                MaterialTheme.typography.headlineMedium
                         )
                     }
                 }
             }
 
             item {
+
                 Text(
                     text = "Daftar Ulasan",
                     fontWeight = FontWeight.SemiBold,
@@ -110,8 +154,21 @@ fun MyWrittenReviewsScreen(
                 )
             }
 
-            if (writtenReviews.isEmpty()) {
+            if (uiState.isSaving) {
+
                 item {
+
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = TemuinTeal
+                    )
+                }
+            }
+
+            if (writtenReviews.isEmpty()) {
+
+                item {
+
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
@@ -119,83 +176,137 @@ fun MyWrittenReviewsScreen(
                             containerColor = Color.White
                         )
                     ) {
+
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(28.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+
+                            horizontalAlignment =
+                                Alignment.CenterHorizontally,
+
+                            verticalArrangement =
+                                Arrangement.spacedBy(8.dp)
                         ) {
+
                             Text(
                                 text = "Belum Ada Ulasan",
                                 fontWeight = FontWeight.SemiBold,
-                                style = MaterialTheme.typography.titleMedium
+                                style =
+                                    MaterialTheme.typography.titleMedium
                             )
 
                             Text(
-                                text = "Ulasan yang Anda berikan kepada pengguna lain akan ditampilkan di sini.",
+                                text =
+                                    "Ulasan yang Anda berikan kepada pengguna lain akan ditampilkan di sini.",
                                 color = TemuinMuted,
-                                style = MaterialTheme.typography.bodySmall
+                                style =
+                                    MaterialTheme.typography.bodySmall
                             )
                         }
                     }
                 }
+
             } else {
+
                 items(
                     items = writtenReviews,
                     key = { it.id }
                 ) { review ->
+
                     ReviewCard(
+
                         review = review,
+
                         currentUserId = currentUserId,
+
                         showActions = true,
+
                         showReviewedUser = true,
+
                         onEdit = {
-                            onEditReview(review)
+
+                            if (!uiState.isSaving) {
+
+                                onEditReview(review)
+                            }
                         },
+
                         onDelete = {
-                            reviewToDelete = review
+
+                            if (!uiState.isSaving) {
+
+                                reviewToDelete = review
+                            }
                         }
                     )
                 }
             }
 
             item {
-                Spacer(Modifier.height(8.dp))
+
+                Spacer(
+                    Modifier.height(8.dp)
+                )
             }
         }
     }
 
+    // DIALOG HAPUS
     reviewToDelete?.let { review ->
+
         AlertDialog(
+
             onDismissRequest = {
+
                 reviewToDelete = null
             },
+
             title = {
+
                 Text("Hapus Ulasan?")
             },
+
             text = {
-                Text("Apakah Anda yakin ingin menghapus ulasan untuk ${review.reviewedUserName}?")
+
+                Text(
+                    "Apakah Anda yakin ingin menghapus ulasan untuk ${review.reviewedUserName}?"
+                )
             },
+
             confirmButton = {
+
                 TextButton(
+
+                    enabled = !uiState.isSaving,
+
                     onClick = {
+
                         viewModel.deleteReview(review)
+
                         reviewToDelete = null
                     }
+
                 ) {
+
                     Text(
                         "Hapus",
                         color = Color(0xFFB84B4B)
                     )
                 }
             },
+
             dismissButton = {
+
                 TextButton(
+
                     onClick = {
+
                         reviewToDelete = null
                     }
+
                 ) {
+
                     Text("Batal")
                 }
             }
