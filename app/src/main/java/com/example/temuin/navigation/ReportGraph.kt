@@ -3,10 +3,12 @@ package com.example.temuin.navigation
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.example.temuin.feature.auth.ui.viewmodel.AuthViewModel
 import com.example.temuin.feature.favorite.ui.viewmodel.FavoriteViewModel
 import com.example.temuin.feature.report.data.model.Report
 import com.example.temuin.feature.report.data.model.ReportType
@@ -17,41 +19,34 @@ import com.example.temuin.feature.report.ui.viewmodel.ReportViewModel
 import com.example.temuin.feature.review.ui.viewmodel.ReviewViewModel
 
 fun NavGraphBuilder.reportGraph(
-
     navController: NavController,
-
     reportViewModel: ReportViewModel,
-
     favoriteViewModel: FavoriteViewModel,
-
     reviewViewModel: ReviewViewModel? = null,
-
-    userId: String,
-
-    userName: String,
-
-    defaultContact: String,
-
+    authViewModel: AuthViewModel,
     onRate: (Report) -> Unit = {},
-
     onIncomingClaims: (Report) -> Unit = {}
-
 ) {
 
+    // LAPOR BARANG DITEMUKAN
     composable<Screen.ReportAdd> {
 
+        val currentUser by
+        authViewModel.currentUser.collectAsState()
+
+        val userId = currentUser?.id.orEmpty()
+
+        val userName = currentUser?.name.orEmpty()
+
+        val defaultContact =
+            currentUser?.phone.orEmpty()
+
         ReportFormScreen(
-
             viewModel = reportViewModel,
-
             userId = userId,
-
             userName = userName,
-
             defaultContact = defaultContact,
-
             reportId = null,
-
             initialType = ReportType.FOUND,
 
             onBack = {
@@ -80,24 +75,28 @@ fun NavGraphBuilder.reportGraph(
         )
     }
 
+    // LAPOR BARANG HILANG
     composable<Screen.ReportLost> {
 
+        val currentUser by
+        authViewModel.currentUser.collectAsState()
+
+        val userId = currentUser?.id.orEmpty()
+
+        val userName = currentUser?.name.orEmpty()
+
+        val defaultContact =
+            currentUser?.phone.orEmpty()
+
         ReportFormScreen(
-
             viewModel = reportViewModel,
-
             userId = userId,
-
             userName = userName,
-
             defaultContact = defaultContact,
-
             reportId = null,
-
             initialType = ReportType.LOST,
 
             onBack = {
-
                 navController.popBackStack()
             },
 
@@ -115,7 +114,11 @@ fun NavGraphBuilder.reportGraph(
         )
     }
 
+    // EDIT LAPORAN
     composable<Screen.ReportEdit> { entry ->
+
+        val currentUser by
+        authViewModel.currentUser.collectAsState()
 
         val route: Screen.ReportEdit =
             entry.toRoute()
@@ -124,29 +127,34 @@ fun NavGraphBuilder.reportGraph(
 
             viewModel = reportViewModel,
 
-            userId = userId,
+            userId =
+                currentUser?.id.orEmpty(),
 
-            userName = userName,
+            userName =
+                currentUser?.name.orEmpty(),
 
-            defaultContact = defaultContact,
+            defaultContact =
+                currentUser?.phone.orEmpty(),
 
             reportId = route.reportId,
 
             onBack = {
-
                 navController.popBackStack()
             },
 
             onPublished = {},
 
             onUpdated = {
-
                 navController.popBackStack()
             }
         )
     }
 
+    // LAPORAN BERHASIL DIBUAT
     composable<Screen.ReportSuccess> { entry ->
+
+        val currentUser by
+        authViewModel.currentUser.collectAsState()
 
         val route: Screen.ReportSuccess =
             entry.toRoute()
@@ -155,14 +163,17 @@ fun NavGraphBuilder.reportGraph(
 
             viewModel = reportViewModel,
 
-            userId = userId,
+            userId =
+                currentUser?.id.orEmpty(),
 
             reportId = route.reportId,
 
             onViewDetail = {
 
                 navController.navigate(
-                    Screen.ReportDetail(route.reportId)
+                    Screen.ReportDetail(
+                        route.reportId
+                    )
                 ) {
 
                     popUpTo(Screen.Home) {
@@ -173,7 +184,9 @@ fun NavGraphBuilder.reportGraph(
 
             onHome = {
 
-                navController.navigate(Screen.Home) {
+                navController.navigate(
+                    Screen.Home
+                ) {
 
                     popUpTo(Screen.Home) {
                         inclusive = false
@@ -197,7 +210,14 @@ fun NavGraphBuilder.reportGraph(
         )
     }
 
+    // DETAIL LAPORAN
     composable<Screen.ReportDetail> { entry ->
+
+        val currentUser by
+        authViewModel.currentUser.collectAsState()
+
+        val userId =
+            currentUser?.id.orEmpty()
 
         val route: Screen.ReportDetail =
             entry.toRoute()
@@ -207,7 +227,7 @@ fun NavGraphBuilder.reportGraph(
 
         val reviewState by (
                 reviewViewModel?.uiState?.collectAsState()
-                    ?: androidx.compose.runtime.remember {
+                    ?: remember {
                         mutableStateOf(null)
                     }
                 )
@@ -215,7 +235,8 @@ fun NavGraphBuilder.reportGraph(
         val isReviewed =
             reviewState?.writtenReviews?.any {
 
-                it.reportId == route.reportId
+                it.reportId == route.reportId &&
+                        it.reviewerId == userId
 
             } == true
 
@@ -239,36 +260,49 @@ fun NavGraphBuilder.reportGraph(
                 )
             },
 
+            // MEMBUKA FORMULIR KLAIM
             onClaim = { report ->
 
                 navController.navigate(
 
                     Screen.ClaimForm(
 
+                        reportId = report.id,
+
                         itemName = report.itemName,
 
-                        reportId = report.id
+                        itemLocation = report.location
                     )
-                )
+                ) {
+
+                    launchSingleTop = true
+                }
             },
 
+            // MEMBUKA FORM REVIEW
             onRate = onRate,
 
+            // MELIHAT KLAIM MASUK
             onIncomingClaims = onIncomingClaims,
 
+            // FAVORIT
             isFavorite =
                 route.reportId in favState.favoriteIds,
 
             onToggleFavorite = {
 
-                favoriteViewModel.toggle(
-                    userId,
-                    route.reportId
-                )
+                if (userId.isNotBlank()) {
+
+                    favoriteViewModel.toggle(
+                        userId,
+                        route.reportId
+                    )
+                }
             },
 
             alreadyReviewed = isReviewed,
 
+            // MELIHAT ULASAN PELAPOR
             onViewReviews = { id, name ->
 
                 navController.navigate(

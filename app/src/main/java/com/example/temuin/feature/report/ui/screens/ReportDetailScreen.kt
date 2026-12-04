@@ -50,6 +50,7 @@ import com.example.temuin.feature.review.ui.components.InitialAvatar
 import com.example.temuin.feature.review.ui.components.TemuinBackground
 import com.example.temuin.feature.review.ui.components.TemuinBorder
 import com.example.temuin.feature.review.ui.components.TemuinMuted
+import com.example.temuin.feature.review.ui.components.TemuinPaleBlue
 import com.example.temuin.feature.review.ui.components.TemuinTeal
 
 /**
@@ -79,9 +80,9 @@ fun ReportDetailScreen(
         mutableStateOf(false)
     }
 
-    LaunchedEffect(userId) {
+    LaunchedEffect(userId, reportId) {
 
-        if (state.reports.isEmpty()) {
+        if (userId.isNotBlank()) {
 
             viewModel.load(userId)
         }
@@ -129,7 +130,58 @@ fun ReportDetailScreen(
             return@Column
         }
 
-        val isOwner = report.ownerId == userId
+        val isLoggedIn =
+            userId.isNotBlank()
+
+        val isOwner =
+            isLoggedIn &&
+                    report.ownerId == userId
+
+        val isFoundItem =
+            report.type == ReportType.FOUND
+
+        val isClaimableStatus =
+            report.status == ReportStatus.ACTIVE ||
+                    report.status == ReportStatus.CLAIM_PENDING
+
+        val canSubmitClaim =
+            isLoggedIn &&
+                    !isOwner &&
+                    isFoundItem &&
+                    isClaimableStatus
+
+        val claimUnavailableReason = when {
+
+            !isLoggedIn -> {
+
+                "Silakan login terlebih dahulu."
+            }
+
+            isOwner -> {
+
+                "Ini merupakan laporan milik kamu sendiri."
+            }
+
+            !isFoundItem -> {
+
+                "Hanya barang temuan yang dapat diklaim."
+            }
+
+            report.status == ReportStatus.COMPLETED -> {
+
+                "Barang ini sudah dikembalikan kepada pemiliknya."
+            }
+
+            report.status == ReportStatus.HANDOVER_PENDING -> {
+
+                "Barang sedang dalam proses serah terima."
+            }
+
+            else -> {
+
+                "Barang belum dapat diklaim."
+            }
+        }
 
         val dateTime =
             millisToDateTime(report.occurredAtMillis)
@@ -146,6 +198,193 @@ fun ReportDetailScreen(
 
             // FOTO BARANG
             PhotoSection(report)
+
+            // AKSI KLAIM BARANG TEMUAN
+            if (isFoundItem && !isOwner) {
+
+                Card(
+
+                    modifier = Modifier.fillMaxWidth(),
+
+                    shape = RoundedCornerShape(16.dp),
+
+                    colors = CardDefaults.cardColors(
+                        containerColor = Color.White
+                    ),
+
+                    border = BorderStroke(
+                        1.dp,
+                        TemuinBorder
+                    )
+
+                ) {
+
+                    Column(
+
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+
+                        verticalArrangement =
+                            Arrangement.spacedBy(10.dp)
+
+                    ) {
+
+                        Text(
+
+                            text = "Apakah barang ini milikmu?",
+
+                            fontSize = 16.sp,
+
+                            fontWeight = FontWeight.Bold,
+
+                            color = ReportDark
+                        )
+
+                        Text(
+
+                            text = if (canSubmitClaim) {
+
+                                "Ajukan klaim dengan menyertakan bukti kepemilikan barang."
+
+                            } else {
+
+                                claimUnavailableReason
+                            },
+
+                            color = TemuinMuted,
+
+                            fontSize = 12.sp
+                        )
+
+                        Button(
+
+                            onClick = {
+
+                                if (canSubmitClaim) {
+
+                                    onClaim(report)
+                                }
+                            },
+
+                            enabled = canSubmitClaim,
+
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp),
+
+                            shape = RoundedCornerShape(14.dp),
+
+                            colors = ButtonDefaults.buttonColors(
+
+                                containerColor =
+                                    ReportDarkTeal,
+
+                                disabledContainerColor =
+                                    Color(0xFFE0E0E0),
+
+                                disabledContentColor =
+                                    Color(0xFF757575)
+                            )
+
+                        ) {
+
+                            Text(
+
+                                text = when {
+
+                                    canSubmitClaim -> {
+
+                                        "Ajukan Klaim"
+                                    }
+
+                                    report.status ==
+                                            ReportStatus.COMPLETED -> {
+
+                                        "Barang Sudah Dikembalikan"
+                                    }
+
+                                    report.status ==
+                                            ReportStatus.HANDOVER_PENDING -> {
+
+                                        "Sedang Serah Terima"
+                                    }
+
+                                    else -> {
+
+                                        "Ajukan Klaim"
+                                    }
+                                },
+
+                                fontWeight =
+                                    FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
+
+            // INFORMASI UNTUK PEMILIK LAPORAN
+            if (isFoundItem && isOwner) {
+
+                Surface(
+
+                    modifier = Modifier.fillMaxWidth(),
+
+                    shape = RoundedCornerShape(14.dp),
+
+                    color = TemuinPaleBlue
+
+                ) {
+
+                    Column(
+
+                        modifier = Modifier.padding(14.dp),
+
+                        verticalArrangement =
+                            Arrangement.spacedBy(8.dp)
+
+                    ) {
+
+                        Text(
+
+                            text = "Laporan Milik Kamu",
+
+                            fontWeight = FontWeight.Bold,
+
+                            color = TemuinTeal
+                        )
+
+                        Text(
+
+                            text =
+                                "Kamu tidak dapat mengklaim barang yang kamu laporkan sendiri.",
+
+                            fontSize = 12.sp,
+
+                            color = TemuinMuted
+                        )
+
+                        OutlinedButton(
+
+                            onClick = {
+
+                                onIncomingClaims(report)
+                            },
+
+                            modifier = Modifier.fillMaxWidth(),
+
+                            shape = RoundedCornerShape(12.dp)
+
+                        ) {
+
+                            Text(
+                                "Lihat Pengajuan Klaim"
+                            )
+                        }
+                    }
+                }
+            }
 
             // TOMBOL LIHAT ULASAN PELAPOR
             if (!report.isAnonymous || isOwner) {
@@ -434,11 +673,8 @@ fun ReportDetailScreen(
             }
         }
 
-        // AKSI BAWAH BERDASARKAN PERAN DAN STATUS
-        val showClaim =
-            !isOwner &&
-                    report.type == ReportType.FOUND &&
-                    report.status == ReportStatus.ACTIVE
+        // Tombol klaim sudah ditampilkan pada konten utama
+        val showClaim = false
 
         val showOwnerActions = isOwner
 
@@ -544,31 +780,20 @@ fun ReportDetailScreen(
                     if (showClaim) {
 
                         Button(
-
                             onClick = {
-
                                 onClaim(report)
                             },
-
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(52.dp),
-
-                            shape =
-                                RoundedCornerShape(14.dp),
-
-                            colors =
-                                ButtonDefaults.buttonColors(
-                                    containerColor =
-                                        ReportDarkTeal
-                                )
-
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = ReportDarkTeal
+                            )
                         ) {
-
                             Text(
-                                "Ajukan Klaim",
-                                fontWeight =
-                                    FontWeight.SemiBold
+                                text = "Ajukan Klaim",
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }

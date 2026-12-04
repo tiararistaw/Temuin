@@ -7,7 +7,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
-import com.example.temuin.feature.auth.data.model.User
+import com.example.temuin.feature.auth.ui.viewmodel.AuthViewModel
 import com.example.temuin.feature.favorite.ui.screens.FavoriteDetailScreen
 import com.example.temuin.feature.favorite.ui.screens.FavoriteScreen
 import com.example.temuin.feature.favorite.ui.viewmodel.FavoriteViewModel
@@ -24,9 +24,7 @@ fun NavGraphBuilder.profileFavoriteGraph(
 
     favoriteViewModel: FavoriteViewModel,
 
-    userId: String,
-
-    currentUser: User? = null,
+    authViewModel: AuthViewModel,
 
     onLogout: () -> Unit,
 
@@ -34,14 +32,26 @@ fun NavGraphBuilder.profileFavoriteGraph(
 
 ) {
 
+    // PROFIL
     composable<Screen.Profile> {
+
+        val currentUser by
+        authViewModel.currentUser.collectAsState()
+
+        val userId =
+            currentUser?.id.orEmpty()
 
         val state by
         reviewViewModel.uiState.collectAsState()
 
         LaunchedEffect(userId) {
 
-            reviewViewModel.loadReceivedReviews(userId)
+            if (userId.isNotBlank()) {
+
+                reviewViewModel.loadReceivedReviews(
+                    userId
+                )
+            }
         }
 
         ProfileScreen(
@@ -64,7 +74,7 @@ fun NavGraphBuilder.profileFavoriteGraph(
             onOpenClaims = {
 
                 navController.navigate(
-                    Screen.History()
+                    Screen.History("Klaim")
                 )
             },
 
@@ -90,13 +100,18 @@ fun NavGraphBuilder.profileFavoriteGraph(
         )
     }
 
+    // EDIT PROFIL
     composable<Screen.ProfileEdit> {
+
+        val currentUser by
+        authViewModel.currentUser.collectAsState()
 
         EditProfileScreen(
 
             viewModel = profileViewModel,
 
-            userId = userId,
+            userId =
+                currentUser?.id.orEmpty(),
 
             onBack = {
 
@@ -110,13 +125,18 @@ fun NavGraphBuilder.profileFavoriteGraph(
         )
     }
 
+    // DAFTAR FAVORIT
     composable<Screen.Favorites> {
+
+        val currentUser by
+        authViewModel.currentUser.collectAsState()
 
         FavoriteScreen(
 
             viewModel = favoriteViewModel,
 
-            userId = userId,
+            userId =
+                currentUser?.id.orEmpty(),
 
             onBack = {
 
@@ -127,13 +147,19 @@ fun NavGraphBuilder.profileFavoriteGraph(
 
                 navController.navigate(
 
-                    Screen.FavoriteDetail(reportId)
+                    Screen.FavoriteDetail(
+                        reportId
+                    )
                 )
             }
         )
     }
 
+    // DETAIL FAVORIT
     composable<Screen.FavoriteDetail> { entry ->
+
+        val currentUser by
+        authViewModel.currentUser.collectAsState()
 
         val route: Screen.FavoriteDetail =
             entry.toRoute()
@@ -142,7 +168,8 @@ fun NavGraphBuilder.profileFavoriteGraph(
 
             viewModel = favoriteViewModel,
 
-            userId = userId,
+            userId =
+                currentUser?.id.orEmpty(),
 
             reportId = route.reportId,
 
@@ -155,7 +182,9 @@ fun NavGraphBuilder.profileFavoriteGraph(
 
                 navController.navigate(
 
-                    Screen.ReportDetail(reportId)
+                    Screen.ReportDetail(
+                        reportId
+                    )
                 )
             },
 
@@ -163,7 +192,9 @@ fun NavGraphBuilder.profileFavoriteGraph(
 
                 navController.navigate(
 
-                    Screen.ReportDetail(reportId)
+                    Screen.ReportDetail(
+                        reportId
+                    )
                 )
             }
         )

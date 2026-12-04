@@ -5,9 +5,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.temuin.feature.claim.data.model.Claim
 import com.example.temuin.feature.claim.data.model.FoundItem
+import com.example.temuin.feature.claim.data.model.toClaim
 import com.example.temuin.feature.claim.data.repository.ClaimRepository
 import com.example.temuin.feature.claim.data.repository.SupabaseClaimRepository
 import com.example.temuin.feature.claim.data.repository.SupabaseFoundItemRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 class ClaimViewModel(
@@ -36,10 +38,19 @@ class ClaimViewModel(
         mutableStateOf(false)
         private set
 
+    var isSubmitting =
+        mutableStateOf(false)
+        private set
+
     var errorMessage =
         mutableStateOf<String?>(null)
         private set
 
+    var submitError =
+        mutableStateOf<String?>(null)
+        private set
+
+    // MEMUAT BARANG TEMUAN
     fun loadFoundItems() {
 
         viewModelScope.launch {
@@ -52,9 +63,15 @@ class ClaimViewModel(
                 foundItems.value =
                     foundItemRepository.getFoundItems()
 
+            } catch (e: CancellationException) {
+
+                throw e
+
             } catch (e: Exception) {
 
-                errorMessage.value = e.message
+                errorMessage.value =
+                    e.message
+                        ?: "Gagal memuat barang temuan."
 
             } finally {
 
@@ -63,16 +80,17 @@ class ClaimViewModel(
         }
     }
 
+    // MENCARI BARANG TEMUAN
     fun getFoundItemById(
         itemId: String
     ): FoundItem? {
 
-        return foundItems.value.find {
-
+        return foundItems.value.firstOrNull {
             it.id == itemId
         }
     }
 
+    // MEMUAT KLAIM PENGGUNA
     fun loadClaims(userId: String = "") {
 
         viewModelScope.launch {
@@ -82,17 +100,22 @@ class ClaimViewModel(
 
             try {
 
-                claims.value = supabaseRepository
+                claims.value =
+                    supabaseRepository
+                        .getMyClaims()
+                        .map {
+                            it.toClaim()
+                        }
 
-                    .getMyClaims()
+            } catch (e: CancellationException) {
 
-                    .map {
-                        it.toClaim()
-                    }
+                throw e
 
             } catch (e: Exception) {
 
-                errorMessage.value = e.message
+                errorMessage.value =
+                    e.message
+                        ?: "Gagal memuat riwayat klaim."
 
             } finally {
 
@@ -101,45 +124,171 @@ class ClaimViewModel(
         }
     }
 
-    fun submitClaim(claim: Claim) {
+    // MENGIRIM KLAIM BARU
+    fun submitClaim(
+        claim: Claim,
+        onSuccess: () -> Unit = {}
+    ) {
+
+        if (isSubmitting.value) return
+
+        if (claim.userId.isBlank()) {
+
+            submitError.value =
+                "Silakan login terlebih dahulu."
+
+            return
+        }
+
+        if (claim.itemId.isBlank()) {
+
+            submitError.value =
+                "ID laporan tidak ditemukan."
+
+            return
+        }
+
+        if (claim.reportOwnerId == claim.userId) {
+
+            submitError.value =
+                "Kamu tidak dapat mengklaim laporan milik sendiri."
+
+            return
+        }
+
+        if (claim.claimDescription.isBlank()) {
+
+            submitError.value =
+                "Bukti kepemilikan wajib diisi."
+
+            return
+        }
+
+        if (claim.whatsapp.isBlank()) {
+
+            submitError.value =
+                "Nomor WhatsApp wajib diisi."
+
+            return
+        }
 
         viewModelScope.launch {
 
-            isLoading.value = true
-            errorMessage.value = null
+            isSubmitting.value = true
+            submitError.value = null
 
-            try {
+            val createdClaim = try {
 
+                // Mengambil data klaim terbaru
+                val latestClaims =
+                    supabaseRepository
+                        .getMyClaims()
+                        .map {
+                            it.toClaim()
+                        }
+
+                claims.value = latestClaims
+
+                // Mencegah pengajuan aktif ganda
+                val alreadySubmitted =
+                    latestClaims.any {
+
+                        it.itemId == claim.itemId &&
+                                it.userId == claim.userId &&
+                                it.status != "Ditolak"
+                    }
+
+                if (alreadySubmitted) {
+
+                    error(
+                        "Kamu sudah mengajukan klaim untuk barang ini."
+                    )
+                }
+
+                // Memastikan status laporan terbaru
+                val foundItem =
+                    foundItemRepository
+                        .getFoundItemById(claim.itemId)
+                        ?: error(
+                            "Laporan barang tidak ditemukan."
+                        )
+
+                if (foundItem.ownerId == claim.userId) {
+
+                    error(
+                        "Kamu tidak dapat mengklaim laporan milik sendiri."
+                    )
+                }
+
+                if (
+                    foundItem.status !in listOf(
+                        "Tersedia",
+                        "ACTIVE",
+                        "CLAIM_PENDING"
+                    )
+                ) {
+
+                    error(
+                        "Barang sudah tidak dapat diklaim."
+                    )
+                }
+
+                // INSERT KE SUPABASE
                 supabaseRepository.submitClaim(
-
                     reportId = claim.itemId,
 
                     claimDescription =
-                        claim.claimDescription,
+                        claim.claimDescription.trim(),
 
-                    whatsapp = claim.whatsapp,
+                    whatsapp =
+                        claim.whatsapp.trim(),
 
                     pickupLocation =
                         claim.pickupLocation,
 
-                    evidenceUrl = claim.evidenceUri,
+                    evidenceUrl =
+                        claim.evidenceUri,
 
-                    claimantName = claim.claimantName
-                )
+                    claimantName =
+                        claim.claimantName
+                ).toClaim()
 
-                loadClaims()
+            } catch (e: CancellationException) {
+
+                throw e
 
             } catch (e: Exception) {
 
-                errorMessage.value = e.message
+                submitError.value =
+                    e.message
+                        ?: "Pengajuan klaim gagal."
+
+                null
 
             } finally {
 
-                isLoading.value = false
+                isSubmitting.value = false
             }
+
+            // Jika INSERT gagal, tetap di halaman form
+            if (createdClaim == null) {
+                return@launch
+            }
+
+            // Memperbarui state dengan hasil INSERT
+            selectedClaim.value = createdClaim
+
+            claims.value = listOf(createdClaim) +
+                    claims.value.filterNot {
+                        it.id == createdClaim.id
+                    }
+
+            // Navigasi hanya setelah berhasil
+            onSuccess()
         }
     }
 
+    // MEMUAT DETAIL KLAIM
     fun getClaimById(claimId: String) {
 
         viewModelScope.launch {
@@ -148,18 +297,23 @@ class ClaimViewModel(
 
                 selectedClaim.value =
                     supabaseRepository
-
                         .getClaimById(claimId)
-
                         ?.toClaim()
+
+            } catch (e: CancellationException) {
+
+                throw e
 
             } catch (e: Exception) {
 
-                errorMessage.value = e.message
+                errorMessage.value =
+                    e.message
+                        ?: "Gagal memuat detail klaim."
             }
         }
     }
 
+    // MEMUAT PENGAJUAN KLAIM MASUK
     fun loadIncomingClaims(
         reportOwnerId: String = ""
     ) {
@@ -172,16 +326,20 @@ class ClaimViewModel(
 
                 incomingClaims.value =
                     supabaseRepository
-
                         .getIncomingClaims()
-
                         .map {
                             it.toClaim()
                         }
 
+            } catch (e: CancellationException) {
+
+                throw e
+
             } catch (e: Exception) {
 
-                errorMessage.value = e.message
+                errorMessage.value =
+                    e.message
+                        ?: "Gagal memuat klaim masuk."
 
             } finally {
 
@@ -190,81 +348,124 @@ class ClaimViewModel(
         }
     }
 
+    // MENYETUJUI ATAU MENOLAK KLAIM
     fun respondToClaim(
-
         claimId: String,
-
         approved: Boolean,
-
         rejectionNote: String? = null
-
     ) {
 
         viewModelScope.launch {
 
+            isLoading.value = true
+            errorMessage.value = null
+
             try {
 
+                val updatedClaim =
+                    supabaseRepository
+                        .updateClaimStatus(
+                            claimId = claimId,
+
+                            status = if (approved) {
+                                "Diproses"
+                            } else {
+                                "Ditolak"
+                            },
+
+                            rejectionNote =
+                                if (approved) {
+                                    null
+                                } else {
+                                    rejectionNote
+                                }
+                        )
+                        .toClaim()
+
                 selectedClaim.value =
-                    supabaseRepository.updateClaimStatus(
+                    updatedClaim
 
-                        claimId = claimId,
+                incomingClaims.value =
+                    incomingClaims.value.map {
 
-                        status = if (approved) {
-
-                            "Diproses"
-
+                        if (it.id == updatedClaim.id) {
+                            updatedClaim
                         } else {
-
-                            "Ditolak"
-                        },
-
-                        rejectionNote = if (approved) {
-
-                            null
-
-                        } else {
-
-                            rejectionNote
+                            it
                         }
-
-                    ).toClaim()
+                    }
 
                 loadIncomingClaims()
 
+            } catch (e: CancellationException) {
+
+                throw e
+
             } catch (e: Exception) {
 
-                errorMessage.value = e.message
+                errorMessage.value =
+                    e.message
+                        ?: "Gagal memperbarui klaim."
+
+            } finally {
+
+                isLoading.value = false
             }
         }
     }
 
-    // Konfirmasi pengembalian melalui Supabase
+    // KONFIRMASI SERAH TERIMA
     fun confirmHandover(claimId: String) {
 
         viewModelScope.launch {
 
             isLoading.value = true
-
             errorMessage.value = null
 
             try {
 
-                selectedClaim.value =
+                val updatedClaim =
                     supabaseRepository
-
                         .confirmHandover(claimId)
-
                         .toClaim()
 
-                // Memperbarui klaim keluar
+                selectedClaim.value =
+                    updatedClaim
+
+                claims.value =
+                    claims.value.map {
+
+                        if (it.id == updatedClaim.id) {
+                            updatedClaim
+                        } else {
+                            it
+                        }
+                    }
+
+                incomingClaims.value =
+                    incomingClaims.value.map {
+
+                        if (it.id == updatedClaim.id) {
+                            updatedClaim
+                        } else {
+                            it
+                        }
+                    }
+
+                // Penting untuk integrasi review
                 loadClaims()
 
-                // Memperbarui klaim masuk
                 loadIncomingClaims()
+
+            } catch (e: CancellationException) {
+
+                throw e
 
             } catch (e: Exception) {
 
-                errorMessage.value = e.message
+                errorMessage.value =
+                    e.message
+                        ?: "Konfirmasi serah terima gagal."
 
             } finally {
 
@@ -272,40 +473,16 @@ class ClaimViewModel(
             }
         }
     }
-}
 
-private fun com.example.temuin.feature.claim.data.model.ClaimRow.toClaim(): Claim {
+    // MEMBERSIHKAN ERROR FORM
+    fun clearSubmitError() {
 
-    return Claim(
+        submitError.value = null
+    }
 
-        id = id,
+    // MEMBERSIHKAN ERROR UMUM
+    fun clearError() {
 
-        userId = claimantId,
-
-        itemId = reportId,
-
-        itemName = itemName,
-
-        claimDescription = claimDescription,
-
-        whatsapp = whatsapp.orEmpty(),
-
-        pickupLocation = pickupLocation.orEmpty(),
-
-        evidenceUri = evidenceUrl,
-
-        claimDate = createdAt,
-
-        status = status,
-
-        reportOwnerId = reportOwnerId.orEmpty(),
-
-        reportOwnerName = reportOwnerName.orEmpty(),
-
-        claimantName = claimantName.orEmpty(),
-
-        rejectionNote = rejectionNote,
-
-        handoverConfirmed = handoverConfirmed
-    )
+        errorMessage.value = null
+    }
 }

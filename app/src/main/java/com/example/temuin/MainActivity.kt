@@ -1,5 +1,6 @@
 package com.example.temuin
 
+import androidx.compose.runtime.rememberUpdatedState
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -71,6 +72,8 @@ import com.example.temuin.feature.claim.ui.screens.ClaimFormScreen
 import com.example.temuin.feature.claim.ui.screens.IncomingClaimsScreen
 import com.example.temuin.feature.claim.ui.viewmodel.ClaimViewModel
 import com.example.temuin.feature.claim.ui.viewmodel.ClaimViewModelFactory
+import com.example.temuin.feature.report.data.model.ReportType
+import com.example.temuin.feature.report.data.model.ReportStatus
 
 // FAVORITE
 import com.example.temuin.feature.favorite.data.repository.SupabaseFavoriteRepository
@@ -113,6 +116,7 @@ import com.example.temuin.navigation.Screen
 import com.example.temuin.navigation.TemuinBottomBar
 import com.example.temuin.navigation.profileFavoriteGraph
 import com.example.temuin.navigation.reportGraph
+
 
 class MainActivity : ComponentActivity() {
 
@@ -160,17 +164,22 @@ fun ReviewNavigation() {
         }
     )
 
-    val currentUser by
-    authViewModel.currentUser.collectAsState()
+    val currentUserState =
+        authViewModel.currentUser.collectAsState()
 
-    val currentUserId =
+    val currentUser by currentUserState
+
+    val currentUserId by rememberUpdatedState(
         currentUser?.id.orEmpty()
+    )
 
-    val defaultUserName =
+    val defaultUserName by rememberUpdatedState(
         currentUser?.name.orEmpty()
+    )
 
-    val currentNim =
+    val currentNim by rememberUpdatedState(
         currentUser?.nim.orEmpty()
+    )
 
     val currentStudy =
         "Sistem Informasi"
@@ -225,23 +234,19 @@ fun ReviewNavigation() {
     val profileState by
     profileViewModel.uiState.collectAsState()
 
-    val activeUserName =
-
+    val activeUserName by rememberUpdatedState(
         currentUser?.name
-
             ?: profileState.profile?.fullName
-
             ?: defaultUserName
+    )
 
-    val activeUserPhone =
-
+    val activeUserPhone by rememberUpdatedState(
         currentUser?.phone?.takeIf {
             it.isNotBlank()
         }
-
             ?: profileState.profile?.phone
-
             ?: ""
+    )
 
     LaunchedEffect(currentUserId) {
 
@@ -853,9 +858,7 @@ fun ReviewNavigation() {
 
                 favoriteViewModel = favoriteViewModel,
 
-                userId = currentUserId,
-
-                currentUser = currentUser,
+                authViewModel = authViewModel,
 
                 onLogout = {
 
@@ -868,9 +871,10 @@ fun ReviewNavigation() {
                     ) {
 
                         popUpTo(0) {
-
                             inclusive = true
                         }
+
+                        launchSingleTop = true
                     }
                 },
 
@@ -888,16 +892,11 @@ fun ReviewNavigation() {
 
                 reviewViewModel = reviewViewModel,
 
-                userId = currentUserId,
-
-                userName = activeUserName,
-
-                defaultContact = activeUserPhone,
+                authViewModel = authViewModel,
 
                 onIncomingClaims = { report ->
 
                     navController.navigate(
-
                         Screen.ReportProgress(
                             report.id
                         )
@@ -1032,93 +1031,286 @@ fun ReviewNavigation() {
                 )
             }
 
-            // CLAIM FORM
+            // FORMULIR KLAIM KEPEMILIKAN
             composable<Screen.ClaimForm> { backStackEntry ->
 
                 val route: Screen.ClaimForm =
                     backStackEntry.toRoute()
 
-                val itemName = route.itemName.ifBlank {
+                // AMBIL PENGGUNA LANGSUNG DARI AUTH
+                val loggedInUser by
+                authViewModel.currentUser.collectAsState()
 
-                    "Barang Temuan"
+                val claimUserId =
+                    loggedInUser?.id.orEmpty()
+
+                val claimUserName =
+                    loggedInUser?.name.orEmpty()
+
+                val claimUserPhone =
+                    loggedInUser?.phone.orEmpty()
+
+                // STATE FORM
+                val isSubmitting by
+                claimViewModel.isSubmitting
+
+                val submitError by
+                claimViewModel.submitError
+
+                val reportState by
+                reportViewModel.uiState.collectAsState()
+
+                val report =
+                    reportState.reports.firstOrNull {
+
+                        it.id == route.reportId
+                    }
+
+                // REFRESH DATA LAPORAN
+                LaunchedEffect(
+                    route.reportId,
+                    claimUserId
+                ) {
+
+                    claimViewModel.clearSubmitError()
+
+                    if (claimUserId.isNotBlank()) {
+
+                        reportViewModel.load(
+                            claimUserId
+                        )
+                    }
                 }
 
                 ClaimFormScreen(
 
-                    itemName = itemName,
+                    itemName =
 
-                    onSubmit = { description ->
+                        report?.itemName
+                            ?: route.itemName,
 
-                        val found = claimViewModel
+                    itemLocation =
 
-                            .foundItems.value
+                        report?.location
+                            ?: route.itemLocation,
 
-                            .firstOrNull {
+                    defaultWhatsapp =
+                        claimUserPhone,
 
-                                it.id == route.reportId
-                            }
+                    isSubmitting =
+                        isSubmitting,
 
-                        if (
+                    errorMessage =
+                        submitError,
 
-                            found == null ||
+                    onClearError = {
 
-                            currentUserId.isBlank()
+                        claimViewModel.clearSubmitError()
+                    },
 
-                        ) {
+                    onSubmit = { description, whatsapp ->
 
-                            Toast.makeText(
+                        // GUNAKAN IDENTITAS AKUN TERBARU
+                        val user =
+                            authViewModel.currentUser.value
 
-                                context,
-
-                                "Laporan tidak ditemukan.",
-
-                                Toast.LENGTH_SHORT
-
-                            ).show()
-
-                        } else {
-
-                            claimViewModel.submitClaim(
-
-                                Claim(
-
-                                    id = "CLM-${System.currentTimeMillis()}",
-
-                                    userId = currentUserId,
-
-                                    itemId = found.id,
-
-                                    itemName = itemName,
-
-                                    claimDescription = description,
-
-                                    claimDate =
-                                        java.time.LocalDate.now()
-                                            .toString(),
-
-                                    reportOwnerId =
-                                        found.ownerId,
-
-                                    reportOwnerName =
-                                        found.finderName,
-
-                                    claimantName =
-                                        activeUserName
-                                )
+                        val selectedReport =
+                            reportViewModel.getById(
+                                route.reportId
                             )
 
-                            navController.navigate(
-                                Screen.History()
-                            ) {
+                        when {
 
-                                popUpTo(Screen.Home)
+                            user == null ||
+                                    user.id.isBlank() -> {
+
+                                Toast.makeText(
+
+                                    context,
+
+                                    "Silakan login terlebih dahulu.",
+
+                                    Toast.LENGTH_SHORT
+
+                                ).show()
+                            }
+
+                            selectedReport == null -> {
+
+                                Toast.makeText(
+
+                                    context,
+
+                                    "Laporan barang tidak ditemukan.",
+
+                                    Toast.LENGTH_SHORT
+
+                                ).show()
+                            }
+
+                            selectedReport.ownerId ==
+                                    user.id -> {
+
+                                Toast.makeText(
+
+                                    context,
+
+                                    "Kamu tidak dapat mengklaim barang milik sendiri.",
+
+                                    Toast.LENGTH_SHORT
+
+                                ).show()
+                            }
+
+                            selectedReport.type !=
+                                    ReportType.FOUND -> {
+
+                                Toast.makeText(
+
+                                    context,
+
+                                    "Hanya barang temuan yang dapat diklaim.",
+
+                                    Toast.LENGTH_SHORT
+
+                                ).show()
+                            }
+
+                            selectedReport.status !in listOf(
+
+                                ReportStatus.ACTIVE,
+
+                                ReportStatus.CLAIM_PENDING
+
+                            ) -> {
+
+                                Toast.makeText(
+
+                                    context,
+
+                                    "Barang sudah tidak dapat diklaim.",
+
+                                    Toast.LENGTH_SHORT
+
+                                ).show()
+                            }
+
+                            description.isBlank() -> {
+
+                                Toast.makeText(
+
+                                    context,
+
+                                    "Bukti kepemilikan wajib diisi.",
+
+                                    Toast.LENGTH_SHORT
+
+                                ).show()
+                            }
+
+                            whatsapp.isBlank() -> {
+
+                                Toast.makeText(
+
+                                    context,
+
+                                    "Nomor WhatsApp wajib diisi.",
+
+                                    Toast.LENGTH_SHORT
+
+                                ).show()
+                            }
+
+                            else -> {
+
+                                claimViewModel.submitClaim(
+
+                                    claim = Claim(
+
+                                        id = "",
+
+                                        userId =
+                                            user.id,
+
+                                        itemId =
+                                            selectedReport.id,
+
+                                        itemName =
+                                            selectedReport.itemName,
+
+                                        claimDescription =
+                                            description.trim(),
+
+                                        whatsapp =
+                                            whatsapp.trim(),
+
+                                        pickupLocation = "",
+
+                                        evidenceUri = null,
+
+                                        claimDate =
+                                            java.time.LocalDate
+                                                .now()
+                                                .toString(),
+
+                                        status =
+                                            "Menunggu",
+
+                                        reportOwnerId =
+                                            selectedReport.ownerId,
+
+                                        reportOwnerName =
+                                            selectedReport.ownerName,
+
+                                        claimantName =
+                                            user.name
+                                    ),
+
+                                    onSuccess = {
+
+                                        reportViewModel.load(
+                                            user.id
+                                        )
+
+                                        claimViewModel.loadClaims(
+                                            user.id
+                                        )
+
+                                        Toast.makeText(
+
+                                            context,
+
+                                            "Pengajuan klaim berhasil dikirim.",
+
+                                            Toast.LENGTH_SHORT
+
+                                        ).show()
+
+                                        navController.navigate(
+
+                                            Screen.History("Klaim")
+
+                                        ) {
+
+                                            popUpTo(Screen.Home) {
+
+                                                inclusive = false
+                                            }
+
+                                            launchSingleTop = true
+                                        }
+                                    }
+                                )
                             }
                         }
                     },
 
                     onBack = {
 
-                        navController.popBackStack()
+                        if (!isSubmitting) {
+
+                            navController.popBackStack()
+                        }
                     }
                 )
             }
