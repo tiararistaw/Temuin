@@ -59,24 +59,6 @@ private data class ClaimPreview(
     val footer: String
 )
 
-private val dummyClaims = listOf(
-    ClaimPreview(
-        "#CLM-8921", "MacBook Air M2 Space Grey", "Gedung F Lantai 3 - Ruang F3.1",
-        "Verifikasi kepemilikan oleh Satpam GKB", "Diproses",
-        Color(0xFFDDE8FF), Color(0xFF1A56C4), "Update: Hari ini, 10:15 WIB"
-    ),
-    ClaimPreview(
-        "#CLM-8910", "Tumbler Corkcicle Turquoise", "Kantin Baru FILKOM",
-        "Menunggu validasi penemu barang", "Menunggu",
-        Color(0xFFFFE9C7), Color(0xFF9A5B00), "Diajukan: Kemarin, 16:40 WIB"
-    ),
-    ClaimPreview(
-        "#CLM-8702", "Dompet Kartu Kulit Cokelat", "Pos Satpam Gedung H FILKOM",
-        "Sudah serah terima dengan Satpam", "Selesai Diterima",
-        Color(0xFFA7F1E4), Color(0xFF00544F), "Selesai"
-    )
-)
-
 @Composable
 fun ProfileAvatar(profile: UserProfile, size: Int) {
     if (profile.avatarUrl.isNullOrBlank()) {
@@ -102,6 +84,7 @@ fun ProfileScreen(
     userReviews: List<com.example.temuin.feature.review.data.model.Review> = emptyList(),
     onClaimClick: (String) -> Unit = {},
     onEdit: () -> Unit,
+    onOpenReports: () -> Unit = {},
     onOpenClaims: () -> Unit,
     onOpenFavorites: () -> Unit,
     onOpenReviews: () -> Unit,
@@ -195,11 +178,11 @@ fun ProfileScreen(
                         }
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            StatBox(profile.itemsReported.toString(), "Laporan Saya", TemuinTeal, false, Modifier.weight(1f))
-                            StatBox(profile.claimsOngoing.toString(), "Klaim Berjalan", Color(0xFF9A5B00), false, Modifier.weight(1f))
+                            StatBox(profile.itemsReported.toString(), "Laporan Saya", TemuinTeal, false, Modifier.weight(1f), onClick = onOpenReports)
+                            StatBox(profile.claimsOngoing.toString(), "Klaim Berjalan", Color(0xFF9A5B00), false, Modifier.weight(1f), onClick = onOpenClaims)
                             val hasRating = profile.reviewCount > 0
                             val ratingText = if (hasRating) "%.1f".format(profile.rating) else "-"
-                            StatBox(ratingText, "${profile.reviewCount} Ulasan", Color(0xFF17202A), hasRating, Modifier.weight(1f))
+                            StatBox(ratingText, "${profile.reviewCount} Ulasan", Color(0xFF17202A), hasRating, Modifier.weight(1f), onClick = onOpenReviews)
                         }
                     }
                 }
@@ -382,9 +365,9 @@ fun ProfileScreen(
                     Column {
                         SettingRow("Data Diri & Verifikasi KTM", Icons.Outlined.Person, onEdit)
                         HorizontalDivider(color = Color(0xFFEFEFEF), modifier = Modifier.padding(horizontal = 16.dp))
-                        SettingRow("Preferensi Notifikasi Laporan", Icons.Outlined.Notifications) {}
+                        SettingRow("Riwayat Laporan & Klaim Saya", Icons.Outlined.Description, onOpenClaims)
                         HorizontalDivider(color = Color(0xFFEFEFEF), modifier = Modifier.padding(horizontal = 16.dp))
-                        SettingRow("Keamanan & Sandi Akun UB", Icons.Outlined.Lock) {}
+                        SettingRow("Ulasan & Rating Saya", Icons.Outlined.RateReview, onOpenReviews)
                         HorizontalDivider(color = Color(0xFFEFEFEF), modifier = Modifier.padding(horizontal = 16.dp))
                         SettingRow("Panduan & FAQ Temuin", Icons.Outlined.Info) {}
                     }
@@ -442,9 +425,20 @@ private fun TemuinHeader() {
 }
 
 @Composable
-private fun StatBox(value: String, label: String, valueColor: Color, withStar: Boolean, modifier: Modifier) {
+private fun StatBox(
+    value: String,
+    label: String,
+    valueColor: Color,
+    withStar: Boolean,
+    modifier: Modifier,
+    onClick: (() -> Unit)? = null
+) {
     Column(
-        modifier.background(TemuinPaleBlue, RoundedCornerShape(14.dp)).padding(vertical = 12.dp),
+        modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(TemuinPaleBlue)
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+            .padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -514,7 +508,7 @@ private fun ServiceButton(label: String, icon: ImageVector, modifier: Modifier) 
 }
 
 @Composable
-private fun SettingRow(label: String, icon: ImageVector, onClick: () -> Unit) {
+private fun SettingRow(label: String, icon: ImageVector, onClick: () -> Unit = {}) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically

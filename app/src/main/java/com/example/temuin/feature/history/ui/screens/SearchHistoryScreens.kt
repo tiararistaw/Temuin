@@ -184,8 +184,8 @@ fun HistoryScreen(reportViewModel: ReportViewModel, claimViewModel: ClaimViewMod
             }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Pengajuan klaimmu", fontWeight = FontWeight.Bold, color = TemuinDark, fontSize = 17.sp)
-                Text("Pantau perkembangan klaim barang.", color = TemuinMuted, fontSize = 12.sp)
+                Text("Pengajuan klaim & penemuan barang", fontWeight = FontWeight.Bold, color = TemuinDark, fontSize = 17.sp)
+                Text("Pantau perkembangan pengajuan klaim dan laporan penemuan barangmu.", color = TemuinMuted, fontSize = 12.sp)
             }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(listOf("Semua", "Menunggu", "Diproses", "Selesai", "Ditolak")) { value ->

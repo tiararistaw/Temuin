@@ -74,8 +74,12 @@ class ClaimViewModel(
             isLoading.value = true
             errorMessage.value = null
 
+            // Optimistically add to claims list so UI updates immediately
+            val existing = claims.value.filter { it.id != claim.id }
+            claims.value = listOf(claim) + existing
+
             try {
-                supabaseRepository.submitClaim(
+                val createdRow = supabaseRepository.submitClaim(
                     reportId = claim.itemId,
                     claimDescription = claim.claimDescription,
                     whatsapp = claim.whatsapp,
@@ -83,7 +87,8 @@ class ClaimViewModel(
                     evidenceUrl = claim.evidenceUri,
                     claimantName = claim.claimantName
                 )
-                loadClaims()
+                val createdClaim = createdRow.toClaim()
+                claims.value = listOf(createdClaim) + claims.value.filter { it.id != createdClaim.id && it.id != claim.id }
             } catch (e: Exception) {
                 errorMessage.value = e.message
             } finally {

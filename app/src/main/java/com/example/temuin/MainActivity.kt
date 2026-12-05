@@ -451,6 +451,7 @@ fun ReviewNavigation() {
                 reportViewModel = reportViewModel,
                 favoriteViewModel = favoriteViewModel,
                 reviewViewModel = reviewViewModel,
+                claimViewModel = claimViewModel,
                 userId = currentUserId,
                 userName = activeUserName,
                 defaultContact = activeUserPhone,
@@ -511,25 +512,27 @@ fun ReviewNavigation() {
 
             composable<Screen.ClaimForm> { backStackEntry ->
                 val route: Screen.ClaimForm = backStackEntry.toRoute()
-                val itemName = route.itemName.ifBlank { "Barang Temuan" }
+                val reportId = route.reportId
+                val itemName = route.itemName.ifBlank { "Barang" }
                 ClaimFormScreen(
                     itemName = itemName,
-                    onSubmit = { description ->
-                        val found = claimViewModel.foundItems.value.firstOrNull { it.name == itemName }
+                    isFoundResponse = route.isFoundResponse,
+                    onSubmit = { description, whatsappPhone ->
                         claimViewModel.submitClaim(
                             Claim(
                                 id = "CLM-${System.currentTimeMillis()}",
                                 userId = currentUserId,
-                                itemId = found?.id ?: itemName,
+                                itemId = reportId.ifBlank { itemName },
                                 itemName = itemName,
                                 claimDescription = description,
+                                whatsapp = whatsappPhone.ifBlank { activeUserPhone },
                                 claimDate = java.time.LocalDate.now().toString(),
-                                reportOwnerId = found?.ownerId ?: targetUserId,
-                                reportOwnerName = found?.finderName ?: targetUserName,
                                 claimantName = activeUserName
                             )
                         )
-                        navController.navigate(Screen.History()) { popUpTo(Screen.Home) }
+                        navController.navigate(Screen.History("Klaim")) {
+                            popUpTo(Screen.Home) { inclusive = false }
+                        }
                     },
                     onBack = { navController.popBackStack() }
                 )

@@ -343,9 +343,9 @@ private fun ActiveReportProgressSection(
                             }
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Klaim • ${claim.itemName}", color = TemuinMuted, fontSize = 10.sp)
-                            Text("Status: ${claim.status}", color = TemuinDark, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(if (claim.handoverConfirmed) "Barang Diterima • Menunggu Konfirmasi" else "Pengajuan Klaim Berjalan", color = TemuinTeal, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                            Text("Klaim / Penemuan • ${claim.itemName}", color = TemuinMuted, fontSize = 10.sp)
+                            Text(claim.itemName, color = TemuinDark, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("Status: ${claim.status}", color = TemuinTeal, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                         }
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = TemuinTeal)
                     }

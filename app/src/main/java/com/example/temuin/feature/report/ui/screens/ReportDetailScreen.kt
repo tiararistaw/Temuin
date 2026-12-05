@@ -67,7 +67,8 @@ fun ReportDetailScreen(
     onIncomingClaims: (Report) -> Unit = {},
     isFavorite: Boolean = false,
     onToggleFavorite: (() -> Unit)? = null,
-    alreadyReviewed: Boolean = false
+    alreadyReviewed: Boolean = false,
+    isParticipant: Boolean = false
 ) {
     val state by viewModel.uiState.collectAsState()
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -222,12 +223,14 @@ fun ReportDetailScreen(
             }
         }
 
-        // Aksi bawah (bergantung peran & status)
-        val showClaim = !isOwner && report.type == ReportType.FOUND && report.status == ReportStatus.ACTIVE
-        val showOwnerActions = isOwner
-        val showCompletedRating = report.status == ReportStatus.COMPLETED
+        val isTransactionParticipant = isOwner || isParticipant
 
-        if (showClaim || showOwnerActions || showCompletedRating) {
+        // Aksi bawah (bergantung peran & status): Tombol tunggal seragam "Ajukan Klaim Kepemilikan" untuk laporan orang lain
+        val showClaimAction = !isOwner && report.status != ReportStatus.COMPLETED
+        val showOwnerActions = isOwner
+        val showCompletedRating = report.status == ReportStatus.COMPLETED && isTransactionParticipant
+
+        if (showClaimAction || showOwnerActions || showCompletedRating) {
             Surface(color = Color.White, shadowElevation = 8.dp) {
                 Column(
                     modifier = Modifier
@@ -246,7 +249,7 @@ fun ReportDetailScreen(
                             ) {
                                 Icon(Icons.Default.CheckCircle, null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("Sudah Diberi Rating", fontWeight = FontWeight.SemiBold)
+                                Text("Rating & Ulasan Terkirim", fontWeight = FontWeight.SemiBold)
                             }
                         } else {
                             Button(
@@ -257,17 +260,18 @@ fun ReportDetailScreen(
                             ) {
                                 Icon(Icons.Outlined.Star, null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("Beri Rating", fontWeight = FontWeight.SemiBold)
+                                Text("Beri Rating & Ulasan", fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
-                    if (showClaim) {
+
+                    if (showClaimAction) {
                         Button(
                             onClick = { onClaim(report) },
                             modifier = Modifier.fillMaxWidth().height(52.dp),
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = ReportDarkTeal)
-                        ) { Text("Ajukan Klaim", fontWeight = FontWeight.SemiBold) }
+                        ) { Text("Ajukan Klaim Kepemilikan", fontWeight = FontWeight.SemiBold) }
                     }
 
                     if (showOwnerActions) {

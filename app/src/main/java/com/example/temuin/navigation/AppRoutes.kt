@@ -16,7 +16,11 @@ sealed interface Screen {
     @Serializable data class ReportSuccess(val reportId: String) : Screen
     @Serializable data class ReportDetail(val reportId: String) : Screen
     @Serializable data class ReportProgress(val reportId: String) : Screen
-    @Serializable data class ClaimForm(val itemName: String) : Screen
+    @Serializable data class ClaimForm(
+        val reportId: String = "",
+        val itemName: String = "",
+        val isFoundResponse: Boolean = false
+    ) : Screen
     @Serializable data class ClaimDetail(val claimId: String) : Screen
     @Serializable data object IncomingClaims : Screen
     @Serializable data class UserReviews(val targetUserId: String) : Screen

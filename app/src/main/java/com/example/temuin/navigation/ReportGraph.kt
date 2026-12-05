@@ -7,6 +7,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.example.temuin.feature.claim.ui.viewmodel.ClaimViewModel
 import com.example.temuin.feature.favorite.ui.viewmodel.FavoriteViewModel
 import com.example.temuin.feature.report.data.model.Report
 import com.example.temuin.feature.report.data.model.ReportType
@@ -21,6 +22,7 @@ fun NavGraphBuilder.reportGraph(
     reportViewModel: ReportViewModel,
     favoriteViewModel: FavoriteViewModel,
     reviewViewModel: ReviewViewModel? = null,
+    claimViewModel: ClaimViewModel? = null,
     userId: String,
     userName: String,
     defaultContact: String,
@@ -57,10 +59,15 @@ fun NavGraphBuilder.reportGraph(
             defaultContact = defaultContact,
             reportId = null,
             initialType = ReportType.LOST,
-            onBack = { navController.popBackStack() },
+            onBack = {
+                navController.navigate(Screen.Home) {
+                    popUpTo(Screen.Home) { inclusive = false }
+                    launchSingleTop = true
+                }
+            },
             onPublished = { newId ->
                 navController.navigate(Screen.ReportSuccess(newId)) {
-                    popUpTo(Screen.Home) { inclusive = false }
+                    popUpTo<Screen.ReportLost> { inclusive = true }
                 }
             }
         )
@@ -75,7 +82,7 @@ fun NavGraphBuilder.reportGraph(
             defaultContact = defaultContact,
             reportId = route.reportId,
             onBack = { navController.popBackStack() },
-            onPublished = { },
+            onPublished = {},
             onUpdated = { navController.popBackStack() }
         )
     }
@@ -111,6 +118,9 @@ fun NavGraphBuilder.reportGraph(
         val reviewState by (reviewViewModel?.uiState?.collectAsState() ?: androidx.compose.runtime.remember { mutableStateOf(null) })
         val isReviewed = reviewState?.writtenReviews?.any { it.reportId == route.reportId } == true
 
+        val userClaims = claimViewModel?.claims?.value ?: emptyList()
+        val isParticipant = userClaims.any { it.itemId == route.reportId || it.id == route.reportId }
+
         ReportDetailScreen(
             viewModel = reportViewModel,
             userId = userId,
@@ -118,13 +128,15 @@ fun NavGraphBuilder.reportGraph(
             onBack = { navController.popBackStack() },
             onEdit = { reportId -> navController.navigate(Screen.ReportEdit(reportId)) },
             onClaim = { report ->
-                navController.navigate(Screen.ClaimForm(report.itemName))
+                val isFoundResponse = report.type == ReportType.LOST
+                navController.navigate(Screen.ClaimForm(reportId = report.id, itemName = report.itemName, isFoundResponse = isFoundResponse))
             },
             onRate = onRate,
             onIncomingClaims = onIncomingClaims,
             isFavorite = route.reportId in favState.favoriteIds,
             onToggleFavorite = { favoriteViewModel.toggle(userId, route.reportId) },
-            alreadyReviewed = isReviewed
+            alreadyReviewed = isReviewed,
+            isParticipant = isParticipant
         )
     }
 }

@@ -18,19 +18,29 @@ import com.example.temuin.feature.review.ui.components.*
 fun ClaimFormScreen(
     itemName: String = "Kunci Motor Honda Vario & Gantungan Dino",
     itemLocation: String = "Gazebo Gedung F FILKOM",
-    onSubmit: (String) -> Unit = {},
+    isFoundResponse: Boolean = false,
+    onSubmit: (description: String, whatsapp: String) -> Unit = { _, _ -> },
     onBack: () -> Unit = {}
 ) {
     var characteristics by remember { mutableStateOf("") }
     var whatsapp by remember { mutableStateOf("") }
     var agreement by remember { mutableStateOf(false) }
 
+    val pageTitle = if (isFoundResponse) "Formulir Lapor Penemuan Barang" else "Formulir Klaim Kepemilikan"
+    val summaryLabel = if (isFoundResponse) "Barang hilang yang kamu temukan:" else "Barang yang diklaim:"
+    val sectionLabel = if (isFoundResponse) "Detail Penemuan & Lokasi Penyimpanan" else "Bukti & Keterangan Kepemilikan"
+    val placeholderText = if (isFoundResponse)
+        "Jelaskan kondisi barang dan lokasi penyerahan/penyimpanan (misal: Dititipkan di Pos Satpam Gedung F FILKOM)..."
+    else
+        "Sebutkan ciri khusus (misal: ada gantungan kunci warna biru, goresan di layar...)"
+    val buttonLabel = if (isFoundResponse) "Kirim Informasi Penemuan" else "Ajukan Klaim Sekarang"
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(TemuinBackground)
     ) {
-        TemuinTopBar(title = "Formulir Klaim Kepemilikan", onBack = onBack)
+        TemuinTopBar(title = pageTitle, onBack = onBack)
 
         Column(
             modifier = Modifier
@@ -47,7 +57,7 @@ fun ClaimFormScreen(
                 elevation = CardDefaults.cardElevation(1.dp)
             ) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Barang yang diklaim:", fontSize = 12.sp, color = TemuinMuted)
+                    Text(summaryLabel, fontSize = 12.sp, color = TemuinMuted)
                     Text(itemName, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = TemuinDark)
                     Text("Lokasi: $itemLocation", fontSize = 13.sp, color = TemuinMuted)
                 }
@@ -61,13 +71,13 @@ fun ClaimFormScreen(
                 elevation = CardDefaults.cardElevation(1.dp)
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Bukti & Keterangan Kepemilikan", fontWeight = FontWeight.SemiBold, color = TemuinDark)
+                    Text(sectionLabel, fontWeight = FontWeight.SemiBold, color = TemuinDark)
 
                     OutlinedTextField(
                         value = characteristics,
                         onValueChange = { characteristics = it },
                         modifier = Modifier.fillMaxWidth().height(120.dp),
-                        placeholder = { Text("Sebutkan ciri khusus (misal: ada gantungan kunci warna biru, goresan di layar...)") },
+                        placeholder = { Text(placeholderText) },
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = TemuinTeal,
@@ -94,13 +104,13 @@ fun ClaimFormScreen(
                     }
 
                     Button(
-                        onClick = { onSubmit(characteristics) },
+                        onClick = { onSubmit(characteristics, whatsapp) },
                         modifier = Modifier.fillMaxWidth(),
                         enabled = agreement && characteristics.isNotBlank(),
                         colors = ButtonDefaults.buttonColors(containerColor = TemuinTeal),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Ajukan Klaim Sekarang", fontWeight = FontWeight.SemiBold)
+                        Text(buttonLabel, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
