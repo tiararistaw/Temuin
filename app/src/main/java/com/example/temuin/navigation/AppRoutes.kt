@@ -32,7 +32,8 @@ sealed interface Screen {
         val reportId: String = "",
         val itemName: String = "",
         val recipientId: String = "",
-        val recipientName: String = ""
+        val recipientName: String = "",
+        val claimId: String = ""
     ) : Screen
     @Serializable data object Login : Screen
     @Serializable data object Register : Screen

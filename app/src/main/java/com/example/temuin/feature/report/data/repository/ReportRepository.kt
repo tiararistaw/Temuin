@@ -5,7 +5,6 @@ import com.example.temuin.feature.report.data.model.ReportDraft
 
 /**
  * Kontrak data fitur Lapor Barang.
- * Implementasi Supabase nantinya cukup mengganti DummyReportRepository.
  */
 interface ReportRepository {
     /** READ: seluruh laporan (hilang + ditemukan), terbaru di atas. */

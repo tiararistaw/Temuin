@@ -49,6 +49,8 @@ import com.example.temuin.feature.review.ui.components.TemuinBackground
 import com.example.temuin.feature.review.ui.components.TemuinBorder
 import com.example.temuin.feature.review.ui.components.TemuinMuted
 import com.example.temuin.feature.review.ui.components.TemuinTeal
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
 /**
@@ -111,17 +113,21 @@ fun ReportDetailScreen(
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        ReportTypeBadge(report.type)
+                        ReportTypeBadge(report.type, short = true)
                         ReportStatusBadge(report.status)
-                        Spacer(Modifier.weight(1f))
                         Text(
                             text = "#${report.id}",
+                            modifier = Modifier.weight(1f),
+                            textAlign = TextAlign.End,
                             fontSize = 11.sp,
                             color = TemuinMuted,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -223,7 +229,7 @@ fun ReportDetailScreen(
             }
         }
 
-        val isTransactionParticipant = isOwner || isParticipant
+        val isTransactionParticipant = isParticipant
 
         // Aksi bawah (bergantung peran & status): Tombol tunggal seragam "Ajukan Klaim Kepemilikan" untuk laporan orang lain
         val showClaimAction = !isOwner && report.status != ReportStatus.COMPLETED

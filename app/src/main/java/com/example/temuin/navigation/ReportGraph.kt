@@ -119,7 +119,12 @@ fun NavGraphBuilder.reportGraph(
         val isReviewed = reviewState?.writtenReviews?.any { it.reportId == route.reportId } == true
 
         val userClaims = claimViewModel?.claims?.value ?: emptyList()
-        val isParticipant = userClaims.any { it.itemId == route.reportId || it.id == route.reportId }
+        val incomingClaims = claimViewModel?.incomingClaims?.value ?: emptyList()
+        val isParticipant = (userClaims + incomingClaims).any {
+            it.itemId == route.reportId &&
+                    it.status == "Selesai" &&
+                    it.handoverConfirmed
+        }
 
         ReportDetailScreen(
             viewModel = reportViewModel,

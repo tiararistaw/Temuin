@@ -96,7 +96,7 @@ import com.example.temuin.feature.report.ui.viewmodel.ReportViewModelFactory
 // REVIEW
 import com.example.temuin.feature.review.data.model.ReviewContext
 import com.example.temuin.feature.review.data.model.ReviewRole
-import com.example.temuin.feature.review.data.repository.DummyReviewRepository
+import com.example.temuin.feature.review.data.repository.SupabaseReviewRepository
 import com.example.temuin.feature.review.ui.components.TemuinDark
 import com.example.temuin.feature.review.ui.components.TemuinMuted
 import com.example.temuin.feature.review.ui.components.TemuinPaleBlue
@@ -155,7 +155,7 @@ fun ReviewNavigation() {
     val currentStudy = "Sistem Informasi"
 
     // REPOSITORY & VIEWMODEL REVIEW
-    val repository = remember { DummyReviewRepository() }
+    val repository = remember { SupabaseReviewRepository() }
     val reviewViewModel: ReviewViewModel = viewModel(factory = remember(repository) { ReviewViewModelFactory(repository) })
 
     // VIEWMODEL PROFILE

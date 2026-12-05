@@ -80,14 +80,14 @@ fun ReportTopBar(
 
 /** Chip kecil jenis laporan (Hilang / Ditemukan). */
 @Composable
-fun ReportTypeBadge(type: ReportType) {
+fun ReportTypeBadge(type: ReportType, short: Boolean = false) {
     val found = type == ReportType.FOUND
     Surface(
         shape = RoundedCornerShape(50),
         color = if (found) ReportFoundGreenSoft else ReportLostRedSoft
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
@@ -98,10 +98,12 @@ fun ReportTypeBadge(type: ReportType) {
                 modifier = Modifier.size(12.dp)
             )
             Text(
-                text = type.label,
+                text = if (short) type.label.removePrefix("Barang ") else type.label,
                 color = if (found) TemuinTeal else ReportLostRed,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false
             )
         }
     }
@@ -116,10 +118,12 @@ fun ReportStatusBadge(status: ReportStatus) {
     ) {
         Text(
             text = status.label,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             color = if (done) TemuinMuted else TemuinTeal,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }
