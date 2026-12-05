@@ -1,4 +1,3 @@
-
 package com.example.temuin.feature.review.ui.screens
 
 import androidx.compose.foundation.background
@@ -38,6 +37,30 @@ fun UserReviewsScreen(
 ) {
 
     val uiState by viewModel.uiState.collectAsState()
+
+    uiState.error?.let { message ->
+
+        AlertDialog(
+
+            onDismissRequest = viewModel::clearError,
+
+            title = {
+                Text("Ulasan gagal diproses")
+            },
+
+            text = {
+                Text(message)
+            },
+
+            confirmButton = {
+                TextButton(
+                    onClick = viewModel::clearError
+                ) {
+                    Text("OK")
+                }
+            }
+        )
+    }
 
     var selectedRating by remember {
         mutableStateOf<Int?>(null)
@@ -83,12 +106,6 @@ fun UserReviewsScreen(
                             review.targetRole == ReviewRole.CLAIMANT)
 
         matchesScope && matchesRating && matchesRole
-    }
-
-    val average = if (allReviews.isEmpty()) {
-        0.0
-    } else {
-        allReviews.map { it.rating }.average()
     }
 
     Column(
@@ -353,7 +370,24 @@ fun UserReviewsScreen(
             }
 
             // DAFTAR ULASAN
-            if (filtered.isEmpty()) {
+            if (uiState.isLoading) {
+
+                item {
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+
+                        CircularProgressIndicator(
+                            color = TemuinTeal
+                        )
+                    }
+                }
+
+            } else if (filtered.isEmpty()) {
 
                 item {
                     Text(
@@ -407,6 +441,7 @@ fun UserReviewsScreen(
 
             confirmButton = {
                 TextButton(
+                    enabled = !uiState.isSaving,
                     onClick = {
                         viewModel.deleteReview(review)
                         reviewToDelete = null

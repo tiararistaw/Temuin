@@ -2,7 +2,7 @@ package com.example.temuin.feature.login.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import com.example.temuin.feature.review.data.repository.ReviewRepository
+import com.example.temuin.feature.login.data.repository.ReviewRepository
 
 class ReviewViewModelFactory(
     private val repository: ReviewRepository
@@ -13,7 +13,8 @@ class ReviewViewModelFactory(
         modelClass: Class<T>
     ): T {
 
-        if (modelClass.isAssignableFrom(
+        if (
+            modelClass.isAssignableFrom(
                 ReviewViewModel::class.java
             )
         ) {

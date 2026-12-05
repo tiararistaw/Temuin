@@ -15,15 +15,17 @@ data class Review(
     val createdAt: String,
     val isAnonymous: Boolean = false,
     val helpfulCount: Int = 0,
+    val claimId: String = ""
 )
 
 enum class ReviewRole(val label: String) {
     REPORTER("Pelapor / Penemu"),
-    CLAIMANT("Pengaju Klaim / Pemilik Barang"),
+    CLAIMANT("Pengaju Klaim / Pemilik Barang")
 }
 
 data class ReviewContext(
     val role: ReviewRole,
     val reportId: String,
     val itemName: String,
+    val claimId: String = ""
 )
