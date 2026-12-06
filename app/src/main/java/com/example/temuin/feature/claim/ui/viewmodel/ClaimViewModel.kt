@@ -1,6 +1,6 @@
 
 package com.example.temuin.feature.claim.ui.viewmodel
-
+import com.example.temuin.feature.claim.data.model.FoundResponseDto
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -9,18 +9,24 @@ import com.example.temuin.feature.claim.data.model.FoundItem
 import com.example.temuin.feature.claim.data.repository.ClaimRepository
 import com.example.temuin.feature.claim.data.repository.SupabaseClaimRepository
 import com.example.temuin.feature.claim.data.repository.SupabaseFoundItemRepository
+import com.example.temuin.feature.claim.data.repository.SupabaseFoundResponseRepository
 import kotlinx.coroutines.launch
 
 class ClaimViewModel(
     private val repository: ClaimRepository,
     private val supabaseRepository: SupabaseClaimRepository,
-    private val foundItemRepository: SupabaseFoundItemRepository
+    private val foundItemRepository: SupabaseFoundItemRepository,
+    private val foundResponseRepository: SupabaseFoundResponseRepository =
+        SupabaseFoundResponseRepository()
 ) : ViewModel() {
 
     var foundItems = mutableStateOf<List<FoundItem>>(emptyList())
         private set
 
     var claims = mutableStateOf<List<Claim>>(emptyList())
+        private set
+
+    var foundResponses = mutableStateOf<List<FoundResponseDto>>(emptyList())
         private set
 
     var selectedClaim = mutableStateOf<Claim?>(null)
@@ -35,6 +41,7 @@ class ClaimViewModel(
     var errorMessage = mutableStateOf<String?>(null)
         private set
 
+    // Mengambil daftar barang temuan
     fun loadFoundItems() {
         viewModelScope.launch {
             isLoading.value = true
@@ -54,13 +61,15 @@ class ClaimViewModel(
         return foundItems.value.find { it.id == itemId }
     }
 
+    // Mengambil riwayat klaim milik pengguna
     fun loadClaims(userId: String = "") {
         viewModelScope.launch {
             isLoading.value = true
             errorMessage.value = null
 
             try {
-                claims.value = supabaseRepository.getMyClaims().map { it.toClaim() }
+                claims.value = supabaseRepository.getMyClaims()
+                    .map { it.toClaim() }
             } catch (e: Exception) {
                 errorMessage.value = e.message
             } finally {
@@ -69,14 +78,31 @@ class ClaimViewModel(
         }
     }
 
-    fun submitClaim(claim: Claim) {
+    // Mengambil riwayat informasi penemuan milik pengguna
+    fun loadMyFoundResponses() {
         viewModelScope.launch {
             isLoading.value = true
             errorMessage.value = null
 
-            // Optimistically add to claims list so UI updates immediately
-            val existing = claims.value.filter { it.id != claim.id }
-            claims.value = listOf(claim) + existing
+            try {
+                foundResponses.value = foundResponseRepository.getMyFoundResponses()
+            } catch (e: Exception) {
+                errorMessage.value = e.message
+            } finally {
+                isLoading.value = false
+            }
+        }
+    }
+
+    // Mengajukan klaim kepemilikan barang FOUND
+    fun submitClaim(
+        claim: Claim,
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            isLoading.value = true
+            errorMessage.value = null
 
             try {
                 val createdRow = supabaseRepository.submitClaim(
@@ -87,16 +113,69 @@ class ClaimViewModel(
                     evidenceUrl = claim.evidenceUri,
                     claimantName = claim.claimantName
                 )
+
                 val createdClaim = createdRow.toClaim()
-                claims.value = listOf(createdClaim) + claims.value.filter { it.id != createdClaim.id && it.id != claim.id }
+
+                claims.value = listOf(createdClaim) +
+                        claims.value.filter { it.id != createdClaim.id }
+
+                onSuccess()
+
             } catch (e: Exception) {
-                errorMessage.value = e.message
+                val message = e.message
+                    ?: "Gagal mengirim pengajuan klaim."
+
+                errorMessage.value = message
+                onError(message)
+
             } finally {
                 isLoading.value = false
             }
         }
     }
 
+    // Mengirim informasi penemuan untuk laporan LOST
+    // Mengirim informasi penemuan untuk laporan LOST
+    fun submitFoundResponse(
+        reportId: String,
+        description: String,
+        whatsapp: String,
+        finderName: String? = null,
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            isLoading.value = true
+            errorMessage.value = null
+
+            try {
+                val createdResponse = foundResponseRepository.submitFoundResponse(
+                    reportId = reportId,
+                    description = description,
+                    whatsapp = whatsapp,
+                    finderName = finderName
+                )
+
+                // Memperbarui riwayat secara langsung
+                foundResponses.value = listOf(createdResponse) +
+                        foundResponses.value.filter { it.id != createdResponse.id }
+
+                onSuccess()
+
+            } catch (e: Exception) {
+                val message = e.message
+                    ?: "Gagal mengirim informasi penemuan."
+
+                errorMessage.value = message
+                onError(message)
+
+            } finally {
+                isLoading.value = false
+            }
+        }
+    }
+
+    // Mengambil detail klaim berdasarkan ID
     fun getClaimById(claimId: String) {
         viewModelScope.launch {
             try {
@@ -108,13 +187,15 @@ class ClaimViewModel(
         }
     }
 
+    // Mengambil klaim yang masuk pada laporan milik pengguna
     fun loadIncomingClaims(reportOwnerId: String = "") {
         viewModelScope.launch {
             isLoading.value = true
 
             try {
                 incomingClaims.value =
-                    supabaseRepository.getIncomingClaims().map { it.toClaim() }
+                    supabaseRepository.getIncomingClaims()
+                        .map { it.toClaim() }
             } catch (e: Exception) {
                 errorMessage.value = e.message
             } finally {
@@ -123,6 +204,7 @@ class ClaimViewModel(
         }
     }
 
+    // Pemilik barang menerima atau menolak klaim
     fun respondToClaim(
         claimId: String,
         approved: Boolean,
@@ -137,25 +219,39 @@ class ClaimViewModel(
                 ).toClaim()
 
                 loadIncomingClaims()
+
             } catch (e: Exception) {
                 errorMessage.value = e.message
             }
         }
     }
 
-    // Sementara masih menggunakan repository dummy
-    fun confirmHandover(claimId: String) {
+    // Konfirmasi serah terima barang
+    fun confirmHandover(
+        claimId: String,
+        onSuccess: (Claim) -> Unit = {}
+    ) {
         viewModelScope.launch {
-            isLoading.value = true
-            errorMessage.value = null
-
             try {
-                selectedClaim.value =
-                    supabaseRepository.confirmHandover(claimId).toClaim()
+                isLoading.value = true
+                errorMessage.value = null
 
-                loadIncomingClaims()
+                // Update data di Supabase
+                val updatedRow = supabaseRepository.confirmHandover(claimId)
+
+                // Konversi ke model Claim
+                val updatedClaim = updatedRow.toClaim()
+
+                // Perbarui state lokal
+                claims.value = claims.value.map { existing ->
+                    if (existing.id == claimId) updatedClaim else existing
+                }
+
+                // Jalankan callback setelah update berhasil
+                onSuccess(updatedClaim)
+
             } catch (e: Exception) {
-                errorMessage.value = e.message
+                errorMessage.value = e.message ?: "Gagal mengonfirmasi penerimaan barang."
             } finally {
                 isLoading.value = false
             }
@@ -163,6 +259,7 @@ class ClaimViewModel(
     }
 }
 
+// Mengubah ClaimRow dari Supabase menjadi model Claim
 private fun com.example.temuin.feature.claim.data.model.ClaimRow.toClaim(): Claim {
     return Claim(
         id = id,

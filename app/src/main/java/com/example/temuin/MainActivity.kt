@@ -510,33 +510,84 @@ fun ReviewNavigation() {
                 )
             }
 
+
             composable<Screen.ClaimForm> { backStackEntry ->
                 val route: Screen.ClaimForm = backStackEntry.toRoute()
                 val reportId = route.reportId
                 val itemName = route.itemName.ifBlank { "Barang" }
+
                 ClaimFormScreen(
                     itemName = itemName,
                     isFoundResponse = route.isFoundResponse,
+
                     onSubmit = { description, whatsappPhone ->
-                        claimViewModel.submitClaim(
-                            Claim(
-                                id = "CLM-${System.currentTimeMillis()}",
-                                userId = currentUserId,
-                                itemId = reportId.ifBlank { itemName },
-                                itemName = itemName,
-                                claimDescription = description,
-                                whatsapp = whatsappPhone.ifBlank { activeUserPhone },
-                                claimDate = java.time.LocalDate.now().toString(),
-                                claimantName = activeUserName
+
+                        if (route.isFoundResponse) {
+
+                            // Informasi penemuan untuk laporan LOST
+                            claimViewModel.submitFoundResponse(
+                                reportId = reportId,
+                                description = description,
+                                whatsapp = whatsappPhone.ifBlank {
+                                    activeUserPhone
+                                },
+                                finderName = activeUserName,
+
+                                onSuccess = {
+                                    navController.navigate(Screen.History("Penemuan")) {
+                                        launchSingleTop = true
+                                    }
+                                },
+
+                                onError = { message ->
+                                    android.util.Log.e(
+                                        "FoundResponseSubmit",
+                                        "Gagal mengirim informasi penemuan: $message"
+                                    )
+                                }
                             )
-                        )
-                        navController.navigate(Screen.History("Klaim")) {
-                            popUpTo(Screen.Home) { inclusive = false }
+
+                        } else {
+
+                            // Pengajuan klaim kepemilikan untuk laporan FOUND
+                            claimViewModel.submitClaim(
+                                claim = Claim(
+                                    id = "CLM-${System.currentTimeMillis()}",
+                                    userId = currentUserId,
+                                    itemId = reportId.ifBlank { itemName },
+                                    itemName = itemName,
+                                    claimDescription = description,
+                                    whatsapp = whatsappPhone.ifBlank {
+                                        activeUserPhone
+                                    },
+                                    claimDate = java.time.LocalDate.now().toString(),
+                                    claimantName = activeUserName
+                                ),
+
+                                onSuccess = {
+                                    navController.navigate(Screen.History("Klaim")) {
+                                        popUpTo(Screen.Home) {
+                                            inclusive = false
+                                        }
+                                    }
+                                },
+
+                                onError = { message ->
+                                    android.util.Log.e(
+                                        "ClaimSubmit",
+                                        "Gagal mengajukan klaim: $message"
+                                    )
+                                }
+                            )
                         }
                     },
-                    onBack = { navController.popBackStack() }
+
+                    onBack = {
+                        navController.popBackStack()
+                    }
                 )
             }
+
 
             composable<Screen.Home> {
                 val favState by favoriteViewModel.uiState.collectAsState()

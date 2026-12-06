@@ -128,10 +128,13 @@ class ClaimRepository {
     fun confirmHandover(claimId: String): Claim? {
         val index = claims.indexOfFirst { it.id == claimId }
         if (index < 0) return null
+
         val updated = claims[index].copy(
-            status = "Selesai", handoverConfirmed = true,
+            status = "Selesai",
+            handoverConfirmed = true,
             completedAtMillis = System.currentTimeMillis()
         )
+
         claims[index] = updated
         return updated
     }

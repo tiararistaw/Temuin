@@ -1,3 +1,4 @@
+
 package com.example.temuin.feature.claim.ui.screens
 
 import androidx.compose.foundation.background
@@ -19,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.temuin.feature.claim.data.model.Claim
 import com.example.temuin.feature.review.ui.components.*
+import androidx.compose.runtime.saveable.rememberSaveable
 
 @Composable
 fun ClaimDetailScreen(
@@ -32,14 +34,24 @@ fun ClaimDetailScreen(
     onRate: () -> Unit = {},
     onBack: () -> Unit = {}
 ) {
-    var showConfirmDialog by remember { mutableStateOf(false) }
-
+    var showConfirmDialog by rememberSaveable {
+        mutableStateOf(false)
+    }
+    LaunchedEffect(showConfirmDialog) {
+        android.util.Log.d(
+            "CLAIM_DEBUG",
+            "showConfirmDialog = $showConfirmDialog"
+        )
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(TemuinBackground)
     ) {
-        TemuinTopBar(title = "Progres & Detail Klaim", onBack = onBack)
+        TemuinTopBar(
+            title = "Progres & Detail Klaim",
+            onBack = onBack
+        )
 
         Column(
             modifier = Modifier
@@ -48,22 +60,42 @@ fun ClaimDetailScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Status Card (Stretch Full Width)
+            // STATUS TERKINI
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(
+                    containerColor = Color.White
+                ),
                 elevation = CardDefaults.cardElevation(1.dp)
             ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(
+                    Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("STATUS TERKINI", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TemuinTeal)
-                        Box(Modifier.size(8.dp).background(if (status == "Ditolak") Color(0xFFB54747) else TemuinTeal, CircleShape))
+                        Text(
+                            "STATUS TERKINI",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TemuinTeal
+                        )
+
+                        Box(
+                            Modifier
+                                .size(8.dp)
+                                .background(
+                                    if (status == "Ditolak") Color(0xFFB54747)
+                                    else TemuinTeal,
+                                    CircleShape
+                                )
+                        )
                     }
+
                     Text(
                         when (status) {
                             "Menunggu" -> "Menunggu Peninjauan"
@@ -76,13 +108,23 @@ fun ClaimDetailScreen(
                         fontWeight = FontWeight.Bold,
                         color = TemuinDark
                     )
+
                     Text(
                         when (status) {
-                            "Menunggu" -> "Pengajuan klaimmu telah terkirim dan sedang ditinjau oleh penemu barang."
-                            "Diproses" -> "Klaim telah disetujui! Lanjutkan serah terima barang secara langsung lalu konfirmasi."
-                            "Selesai" -> "Proses serah terima selesai. Terima kasih telah menggunakan Temuin."
-                            "Ditolak" -> "Pengajuan klaim belum dapat disetujui oleh pelapor temuan."
-                            else -> "Status pengajuan klaim terbaru."
+                            "Menunggu" ->
+                                "Pengajuan klaimmu telah terkirim dan sedang ditinjau oleh penemu barang."
+
+                            "Diproses" ->
+                                "Klaim telah disetujui! Lanjutkan serah terima barang secara langsung lalu konfirmasi."
+
+                            "Selesai" ->
+                                "Proses serah terima selesai. Terima kasih telah menggunakan Temuin."
+
+                            "Ditolak" ->
+                                "Pengajuan klaim belum dapat disetujui oleh pelapor temuan."
+
+                            else ->
+                                "Status pengajuan klaim terbaru."
                         },
                         fontSize = 12.sp,
                         color = TemuinMuted
@@ -90,15 +132,25 @@ fun ClaimDetailScreen(
                 }
             }
 
-            // Perjalanan Klaim Timeline Card (Stretch Full Width)
+            // PERJALANAN KLAIM
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(
+                    containerColor = Color.White
+                ),
                 elevation = CardDefaults.cardElevation(1.dp)
             ) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("Perjalanan Klaim", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = TemuinDark)
+                Column(
+                    Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text(
+                        "Perjalanan Klaim",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        color = TemuinDark
+                    )
 
                     val steps = listOf(
                         Triple(
@@ -108,7 +160,8 @@ fun ClaimDetailScreen(
                         ),
                         Triple(
                             "Menunggu Peninjauan Pelapor",
-                            if (status == "Menunggu") "Status saat ini" else "Selesai ditinjau",
+                            if (status == "Menunggu") "Status saat ini"
+                            else "Selesai ditinjau",
                             true
                         ),
                         Triple(
@@ -122,63 +175,108 @@ fun ClaimDetailScreen(
                         ),
                         Triple(
                             "Selesai",
-                            if (status == "Selesai") "Barang diterima & dikembalikan" else "Menunggu tahap sebelumnya",
+                            if (status == "Selesai")
+                                "Barang diterima & dikembalikan"
+                            else "Menunggu tahap sebelumnya",
                             status == "Selesai"
                         )
                     )
 
                     steps.forEachIndexed { index, step ->
                         Row(verticalAlignment = Alignment.Top) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
                                 Surface(
                                     shape = CircleShape,
-                                    color = if (step.third) TemuinTeal else Color(0xFFE5E7EB),
+                                    color = if (step.third) TemuinTeal
+                                    else Color(0xFFE5E7EB),
                                     modifier = Modifier.size(28.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         if (step.third) {
-                                            Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                            Icon(
+                                                Icons.Filled.Check,
+                                                contentDescription = null,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(16.dp)
+                                            )
                                         } else {
-                                            Text("${index + 1}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TemuinMuted)
+                                            Text(
+                                                "${index + 1}",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = TemuinMuted
+                                            )
                                         }
                                     }
                                 }
+
                                 if (index != steps.lastIndex) {
                                     Box(
                                         Modifier
                                             .width(2.dp)
                                             .height(34.dp)
-                                            .background(if (step.third) TemuinTeal else Color(0xFFE5E7EB))
+                                            .background(
+                                                if (step.third) TemuinTeal
+                                                else Color(0xFFE5E7EB)
+                                            )
                                     )
                                 }
                             }
+
                             Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.padding(top = 2.dp)) {
+
+                            Column(
+                                modifier = Modifier.padding(top = 2.dp)
+                            ) {
                                 Text(
                                     step.first,
-                                    fontWeight = if (step.third) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = if (step.third) TemuinDark else TemuinMuted,
+                                    fontWeight = if (step.third)
+                                        FontWeight.SemiBold
+                                    else FontWeight.Normal,
+                                    color = if (step.third)
+                                        TemuinDark
+                                    else TemuinMuted,
                                     fontSize = 14.sp
                                 )
-                                Text(step.second, fontSize = 11.sp, color = TemuinMuted)
+
+                                Text(
+                                    step.second,
+                                    fontSize = 11.sp,
+                                    color = TemuinMuted
+                                )
                             }
                         }
                     }
                 }
             }
 
-            // Alasan Penolakan (if rejected)
+            // ALASAN PENOLAKAN
             if (status == "Ditolak") {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFE8E7)),
+                    colors = CardDefaults.cardColors(
+                        containerColor = Color(0xFFFFE8E7)
+                    ),
                     elevation = CardDefaults.cardElevation(1.dp)
                 ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Alasan Penolakan", fontWeight = FontWeight.Bold, color = Color(0xFFBA1A1A), fontSize = 14.sp)
+                    Column(
+                        Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         Text(
-                            claim?.rejectionNote.orEmpty().ifBlank { "Bukti kepemilikan belum sesuai dengan deskripsi barang." },
+                            "Alasan Penolakan",
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFBA1A1A),
+                            fontSize = 14.sp
+                        )
+
+                        Text(
+                            claim?.rejectionNote.orEmpty().ifBlank {
+                                "Bukti kepemilikan belum sesuai dengan deskripsi barang."
+                            },
                             color = Color(0xFFBA1A1A),
                             fontSize = 12.sp
                         )
@@ -186,11 +284,13 @@ fun ClaimDetailScreen(
                 }
             }
 
-            // Detail Informasi Card (Stretch Full Width)
+            // INFORMASI PENGAJUAN KLAIM
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(
+                    containerColor = Color.White
+                ),
                 elevation = CardDefaults.cardElevation(1.dp)
             ) {
                 Column(
@@ -203,49 +303,129 @@ fun ClaimDetailScreen(
                         fontSize = 15.sp,
                         color = TemuinDark
                     )
+
                     HorizontalDivider(color = TemuinBorder)
-                    Text("ID Pengajuan: ${claim?.id ?: "CLM-2026-001"}", fontSize = 12.sp, color = TemuinMuted)
-                    Text("Nama Barang: $itemName", fontWeight = FontWeight.SemiBold, color = TemuinDark, fontSize = 14.sp)
-                    Text("Tanggal Pengajuan: $claimDate", fontSize = 13.sp, color = TemuinMuted)
-                    Text("No. WhatsApp / Telepon: ${claim?.whatsapp.orEmpty().ifBlank { "-" }}", fontSize = 13.sp, color = TemuinMuted)
-                    Text("Detail Bukti Kepemilikan:", fontWeight = FontWeight.SemiBold, color = TemuinDark, fontSize = 13.sp)
-                    Surface(shape = RoundedCornerShape(12.dp), color = TemuinBackground, modifier = Modifier.fillMaxWidth()) {
-                        Text(description, modifier = Modifier.padding(12.dp), fontSize = 12.sp, color = TemuinDark)
+
+                    Text(
+                        "ID Pengajuan: ${claim?.id ?: "CLM-2026-001"}",
+                        fontSize = 12.sp,
+                        color = TemuinMuted
+                    )
+
+                    Text(
+                        "Nama Barang: $itemName",
+                        fontWeight = FontWeight.SemiBold,
+                        color = TemuinDark,
+                        fontSize = 14.sp
+                    )
+
+                    Text(
+                        "Tanggal Pengajuan: $claimDate",
+                        fontSize = 13.sp,
+                        color = TemuinMuted
+                    )
+
+                    Text(
+                        "No. WhatsApp / Telepon: ${
+                            claim?.whatsapp.orEmpty().ifBlank { "-" }
+                        }",
+                        fontSize = 13.sp,
+                        color = TemuinMuted
+                    )
+
+                    Text(
+                        "Detail Bukti Kepemilikan:",
+                        fontWeight = FontWeight.SemiBold,
+                        color = TemuinDark,
+                        fontSize = 13.sp
+                    )
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = TemuinBackground,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            description,
+                            modifier = Modifier.padding(12.dp),
+                            fontSize = 12.sp,
+                            color = TemuinDark
+                        )
                     }
+
                     if (claim?.reportOwnerName?.isNotBlank() == true) {
-                        Text("Pemilik Laporan Temuan: ${claim.reportOwnerName}", fontSize = 13.sp, color = TemuinMuted)
+                        Text(
+                            "Pemilik Laporan Temuan: ${claim.reportOwnerName}",
+                            fontSize = 13.sp,
+                            color = TemuinMuted
+                        )
                     }
                 }
             }
 
-            // Action section when status == "Diproses"
+            // KONFIRMASI SERAH TERIMA
             if (status == "Diproses") {
-                val isHandoverConfirmed = claim?.handoverConfirmed == true
+                val isHandoverConfirmed =
+                    claim?.handoverConfirmed == true
+
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    colors = CardDefaults.cardColors(
+                        containerColor = Color.White
+                    ),
                     elevation = CardDefaults.cardElevation(1.dp)
                 ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("KONFIRMASI SERAH TERIMA", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TemuinTeal)
+                    Column(
+                        Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         Text(
-                            if (isHandoverConfirmed) "Kamu sudah mengonfirmasi penerimaan barang. Menunggu konfirmasi akhir dari penemu."
-                            else "Jika barang sudah kamu terima dari penemu, silakan selesaikan pengajuan ini.",
+                            "KONFIRMASI SERAH TERIMA",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TemuinTeal
+                        )
+
+                        Text(
+                            if (isHandoverConfirmed)
+                                "Kamu sudah mengonfirmasi penerimaan barang. Menunggu konfirmasi akhir dari penemu."
+                            else
+                                "Jika barang sudah kamu terima dari penemu, silakan selesaikan pengajuan ini.",
                             fontSize = 12.sp,
                             color = TemuinMuted
                         )
+
                         Button(
-                            onClick = { showConfirmDialog = true },
+                            onClick = {
+                                showConfirmDialog = true
+                                android.util.Log.d(
+                                    "CLAIM_DEBUG",
+                                    "Tombol konfirmasi ditekan"
+                                )
+                            },
                             enabled = !isHandoverConfirmed,
-                            modifier = Modifier.fillMaxWidth().height(48.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = TemuinTeal),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = TemuinTeal
+                            ),
                             shape = RoundedCornerShape(14.dp)
                         ) {
-                            Icon(Icons.Filled.Check, null, modifier = Modifier.size(18.dp))
+                            Icon(
+                                Icons.Filled.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+
                             Spacer(Modifier.width(6.dp))
+
                             Text(
-                                if (isHandoverConfirmed) "Sudah Dikonfirmasi • Menunggu Penemu" else "Konfirmasi Barang Diterima",
+                                if (isHandoverConfirmed)
+                                    "Sudah Dikonfirmasi • Menunggu Penemu"
+                                else
+                                    "Konfirmasi Barang Diterima",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp
                             )
@@ -254,46 +434,108 @@ fun ClaimDetailScreen(
                 }
             }
 
-            // Completion section when status == "Selesai"
+            // PROSES SELESAI
             if (status == "Selesai") {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    colors = CardDefaults.cardColors(
+                        containerColor = Color.White
+                    ),
                     elevation = CardDefaults.cardElevation(1.dp)
                 ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Surface(shape = CircleShape, color = TemuinTeal, modifier = Modifier.size(32.dp)) {
-                                Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(18.dp)) }
+                    Column(
+                        Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = TemuinTeal,
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Filled.Check,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
+
                             Column {
-                                Text("PROSES SELESAI", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TemuinTeal)
-                                Text("Barang telah diserahkan", fontWeight = FontWeight.Bold, color = TemuinDark)
+                                Text(
+                                    "PROSES SELESAI",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TemuinTeal
+                                )
+
+                                Text(
+                                    "Barang telah diserahkan",
+                                    fontWeight = FontWeight.Bold,
+                                    color = TemuinDark
+                                )
                             }
                         }
-                        Text("Serah terima barang telah dikonfirmasi dan tersimpan di Riwayat Klaim.", fontSize = 12.sp, color = TemuinMuted)
+
+                        Text(
+                            "Serah terima barang telah dikonfirmasi dan tersimpan di Riwayat Klaim.",
+                            fontSize = 12.sp,
+                            color = TemuinMuted
+                        )
+
                         if (alreadyReviewed) {
                             OutlinedButton(
                                 onClick = {},
                                 enabled = false,
-                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp),
                                 shape = RoundedCornerShape(14.dp)
                             ) {
-                                Icon(Icons.Filled.Check, null, modifier = Modifier.size(18.dp))
+                                Icon(
+                                    Icons.Filled.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+
                                 Spacer(Modifier.width(6.dp))
-                                Text("Sudah Diberi Rating", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+
+                                Text(
+                                    "Sudah Diberi Rating",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp
+                                )
                             }
                         } else {
                             Button(
                                 onClick = onRate,
-                                modifier = Modifier.fillMaxWidth().height(48.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = TemuinTeal),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = TemuinTeal
+                                ),
                                 shape = RoundedCornerShape(14.dp)
                             ) {
-                                Icon(Icons.Outlined.Star, null, modifier = Modifier.size(18.dp))
+                                Icon(
+                                    Icons.Outlined.Star,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+
                                 Spacer(Modifier.width(6.dp))
-                                Text("Beri Rating Pelapor", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+
+                                Text(
+                                    "Beri Rating Pelapor",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp
+                                )
                             }
                         }
                     }
@@ -302,21 +544,40 @@ fun ClaimDetailScreen(
         }
     }
 
+    // DIALOG KONFIRMASI PENERIMAAN BARANG
     if (showConfirmDialog) {
         AlertDialog(
-            onDismissRequest = { showConfirmDialog = false },
-            title = { Text("Konfirmasi Penerimaan Barang") },
-            text = { Text("Apakah kamu yakin sudah menerima barang ini dengan baik dari penemu?") },
+            onDismissRequest = {
+                showConfirmDialog = false
+            },
+            title = {
+                Text("Konfirmasi Penerimaan Barang")
+            },
+            text = {
+                Text(
+                    "Apakah kamu yakin sudah menerima barang ini dengan baik dari penemu?"
+                )
+            },
             confirmButton = {
-                TextButton(onClick = {
-                    showConfirmDialog = false
-                    onConfirmReceipt()
-                }) {
-                    Text("Ya, Selesai", color = TemuinTeal, fontWeight = FontWeight.Bold)
+                TextButton(
+                    onClick = {
+                        showConfirmDialog = false
+                        onConfirmReceipt()
+                    }
+                ) {
+                    Text(
+                        "Ya, Selesai",
+                        color = TemuinTeal,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showConfirmDialog = false }) {
+                TextButton(
+                    onClick = {
+                        showConfirmDialog = false
+                    }
+                ) {
                     Text("Batal")
                 }
             }

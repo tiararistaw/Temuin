@@ -26,7 +26,8 @@ import com.example.temuin.feature.report.data.model.ReportType
 import com.example.temuin.feature.report.ui.viewmodel.ReportViewModel
 import com.example.temuin.feature.review.ui.components.*
 import com.example.temuin.feature.review.ui.viewmodel.ReviewViewModel
-
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 @Composable
 fun StatusPill(status: String) {
 
@@ -71,6 +72,8 @@ fun ReportProgressScreen(
 ) {
 
     val state by viewModel.uiState.collectAsState()
+
+    val context = LocalContext.current
 
     val report = state.reports.firstOrNull {
         it.id == reportId
@@ -803,9 +806,26 @@ fun ReportProgressScreen(
 
                 Button(
                     onClick = {
-
-                        viewModel.markCompleted(report.id)
+                        viewModel.markCompleted(
+                            reportId = report.id,
+                            onSuccess = {
+                                android.widget.Toast.makeText(
+                                    context,
+                                    "Laporan berhasil diselesaikan!",
+                                    android.widget.Toast.LENGTH_SHORT
+                                ).show()
+                            },
+                            onError = { message ->
+                                android.widget.Toast.makeText(
+                                    context,
+                                    message,
+                                    android.widget.Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        )
                     },
+                    enabled = !claimLoading && !state.isLoading &&
+                            !state.isSubmitting,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp),
@@ -814,16 +834,23 @@ fun ReportProgressScreen(
                         containerColor = TemuinTeal
                     )
                 ) {
-
-                    Icon(
-                        Icons.Filled.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-
-                    Spacer(Modifier.width(6.dp))
-
-                    Text("Tandai Barang Telah Ditemukan")
+                    if (state.isSubmitting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            color = Color.White,
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("Memperbarui...")
+                    } else {
+                        Icon(
+                            Icons.Filled.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("Tandai Barang Telah Ditemukan")
+                    }
                 }
             }
 

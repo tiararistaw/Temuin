@@ -131,8 +131,47 @@ class ReportViewModel(
         }
     }
 
-    fun markCompleted(reportId: String) = updateStatus(reportId, ReportStatus.COMPLETED)
+    fun markCompleted(
+        reportId: String,
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(isSubmitting = true, error = null)
+            }
 
+            runCatching {
+                repository.updateStatus(
+                    reportId,
+                    ReportStatus.COMPLETED
+                )
+            }.onSuccess { updated ->
+
+                _uiState.update { state ->
+                    state.copy(
+                        isSubmitting = false,
+                        reports = state.reports.map {
+                            if (it.id == reportId) updated else it
+                        }
+                    )
+                }
+
+                onSuccess()
+
+            }.onFailure { e ->
+
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        error = e.message
+                    )
+                }
+
+                onError(e.message ?: "Gagal memperbarui status laporan.")
+            }
+        }
+    }
     fun deleteReport(reportId: String, onSuccess: () -> Unit = {}) {
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, error = null) }

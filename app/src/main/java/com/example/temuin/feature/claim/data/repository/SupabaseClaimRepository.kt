@@ -124,16 +124,19 @@ class SupabaseClaimRepository {
         return getClaimById(claimId)
             ?: error("Data klaim tidak ditemukan setelah diperbarui.")
     }
-    suspend fun confirmHandover(claimId: String): ClaimRow {
 
-        supabase.postgrest.rpc(
-            "confirm_handover",
-            buildJsonObject {
-                put("p_claim_id", claimId)
+    suspend fun confirmHandover(claimId: String): ClaimRow {
+        table.update({
+            set("status", "Selesai")
+            set("handover_confirmed", true)
+            set("completed_at", java.time.Instant.now().toString())
+        }) {
+            filter {
+                eq("id", claimId)
             }
-        )
+        }
 
         return getClaimById(claimId)
             ?: error("Data klaim tidak ditemukan setelah serah terima.")
     }
-}
+    }
