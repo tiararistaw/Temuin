@@ -10,6 +10,8 @@ import com.example.temuin.feature.report.data.model.ReportUpdate
 import com.example.temuin.feature.report.data.model.toIsoString
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.rpc
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.result.PostgrestResult
 import io.github.jan.supabase.storage.storage
@@ -86,6 +88,15 @@ class SupabaseReportRepository : ReportRepository {
             contact = draft.contact
         )
         return updateRow(reportId) { table.update(payload) { select(); filter { eq("id", reportId) } } }
+    }
+
+    override suspend fun completeLostReturn(reportId: String) {
+        supabase.postgrest.rpc(
+            function = "complete_lost_return",
+            parameters = mapOf(
+                "p_report_id" to reportId
+            )
+        )
     }
 
     override suspend fun updateStatus(reportId: String, status: ReportStatus): Report =

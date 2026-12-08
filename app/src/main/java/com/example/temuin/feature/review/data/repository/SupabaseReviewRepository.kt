@@ -76,6 +76,18 @@ class SupabaseReviewRepository : ReviewRepository {
         )
     }
 
+    // READ: Mengambil satu ulasan berdasarkan ID
+    override suspend fun getReviewById(
+        userId: String,
+        reviewId: String
+    ): Review? {
+
+        if (reviewId.isBlank()) return null
+
+        return getReviewsWrittenBy(userId)
+            .firstOrNull { it.id == reviewId }
+    }
+
     // CREATE
     override suspend fun addReview(
         review: Review
@@ -87,17 +99,14 @@ class SupabaseReviewRepository : ReviewRepository {
             "Identitas pemberi ulasan tidak valid."
         }
 
-        require(review.claimId.isNotBlank()) {
-            "ID klaim wajib diisi."
-        }
-
         validateReview(review)
 
         val payload = ReviewInsert(
-            claimId = review.claimId,
+            claimId = review.claimId.takeIf { it.isNotBlank() },
             rating = review.rating,
             comment = review.comment.trim(),
-            tags = review.tags
+            tags = review.tags,
+            isAnonymous = review.isAnonymous
         )
 
         table.insert(payload)
@@ -162,19 +171,12 @@ class SupabaseReviewRepository : ReviewRepository {
     }
 
     private fun validateReview(review: Review) {
-
         require(review.rating in 1..5) {
             "Rating harus antara 1 sampai 5."
         }
 
-        require(
-            review.comment.trim().length in 1..2000
-        ) {
-            "Komentar wajib diisi, maksimal 2000 karakter."
-        }
-
-        require(!review.isAnonymous) {
-            "Ulasan anonim belum didukung."
+        require(review.comment.trim().length <= 2000) {
+            "Komentar maksimal 2000 karakter."
         }
     }
 }

@@ -4,6 +4,7 @@ data class Claim(
     val id: String,
     val userId: String,
     val itemId: String,
+    val claimType: String = "CLAIM",
     val itemName: String,
     val claimDescription: String,
     val whatsapp: String = "",

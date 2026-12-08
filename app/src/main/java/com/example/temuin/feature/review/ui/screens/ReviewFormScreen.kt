@@ -36,6 +36,17 @@ fun ReviewFormScreen(
 
     val uiState by viewModel.uiState.collectAsState()
 
+    LaunchedEffect(Unit) {
+        viewModel.clearError()
+    }
+
+    LaunchedEffect(reviewContext.claimId) {
+        android.util.Log.d(
+            "ReviewDebug",
+            "claimId = ${reviewContext.claimId}"
+        )
+    }
+
     uiState.error?.let { message ->
 
         AlertDialog(
@@ -89,7 +100,9 @@ fun ReviewFormScreen(
         )
     }
 
-    val showFullName = true
+    var showFullName by remember(existingReview?.id) {
+        mutableStateOf(!(existingReview?.isAnonymous ?: false))
+    }
 
     val tags = listOf(
         "Sangat Responsif",
@@ -543,9 +556,7 @@ fun ReviewFormScreen(
                         value = comment,
 
                         onValueChange = {
-
                             if (it.length <= 500) {
-
                                 comment = it
                             }
                         },
@@ -638,7 +649,11 @@ fun ReviewFormScreen(
 
                         Text(
 
-                            "Tampil sebagai $currentUserName.",
+                            if (showFullName) {
+                                "Tampil sebagai $currentUserName."
+                            } else {
+                                "Nama kamu akan disembunyikan."
+                            },
 
                             color = TemuinMuted,
 
@@ -649,17 +664,11 @@ fun ReviewFormScreen(
                     }
 
                     Switch(
-
                         checked = showFullName,
-
-                        onCheckedChange = null,
-
-                        enabled = false,
-
+                        onCheckedChange = { showFullName = it },
+                        enabled = true,
                         colors = SwitchDefaults.colors(
-
-                            checkedTrackColor =
-                                TemuinTeal
+                            checkedTrackColor = TemuinTeal
                         )
                     )
                 }
@@ -727,7 +736,7 @@ fun ReviewFormScreen(
                             createdAt =
                                 existingReview?.createdAt ?: "",
 
-                            isAnonymous = false
+                            isAnonymous = !showFullName
                         )
 
                         if (existingReview == null) {
@@ -750,19 +759,7 @@ fun ReviewFormScreen(
                         }
                     },
 
-                    enabled =
-
-                        rating in 1..5 &&
-
-                                comment.trim().length in 1..500 &&
-
-                                !uiState.isSaving &&
-
-                                (
-                                        existingReview != null ||
-
-                                                reviewContext.claimId.isNotBlank()
-                                        ),
+                    enabled = rating in 1..5 && !uiState.isSaving,
 
                     modifier = Modifier
                         .fillMaxWidth()
@@ -809,6 +806,39 @@ fun ReviewFormScreen(
 
                                 "  Simpan Perubahan"
                             }
+                        )
+                    }
+                }
+
+                if (existingReview != null) {
+
+                    Spacer(Modifier.height(8.dp))
+
+                    OutlinedButton(
+
+                        onClick = {
+                            viewModel.deleteReview(
+                                review = existingReview,
+                                onComplete = onSubmitted
+                            )
+                        },
+
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+
+                        shape = RoundedCornerShape(50),
+
+                        colors = ButtonDefaults.outlinedButtonColors(
+
+                            contentColor = Color(0xFFC62828)
+                        )
+
+                    ) {
+
+                        Text(
+                            "Hapus Ulasan Ini",
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }

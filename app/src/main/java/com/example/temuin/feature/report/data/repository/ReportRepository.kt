@@ -37,6 +37,11 @@ interface ReportRepository {
     /** UPDATE: menandai laporan selesai. */
     suspend fun markCompleted(reportId: String): Report
 
+    /**
+     * Menyelesaikan laporan LOST sekaligus RETURN claim terkait.
+     */
+    suspend fun completeLostReturn(reportId: String)
+
     /** DELETE: menghapus laporan milik sendiri yang belum diklaim. */
     suspend fun deleteReport(reportId: String): Boolean
 }

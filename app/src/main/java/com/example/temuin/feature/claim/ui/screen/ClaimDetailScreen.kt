@@ -25,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 @Composable
 fun ClaimDetailScreen(
     claim: Claim? = null,
+    currentUserId: String = "",
     itemName: String = claim?.itemName ?: "Barang Temuan",
     claimDate: String = claim?.claimDate ?: "Hari ini",
     status: String = claim?.status ?: "Menunggu",
@@ -364,9 +365,15 @@ fun ClaimDetailScreen(
             }
 
             // KONFIRMASI SERAH TERIMA
+
             if (status == "Diproses") {
-                val isHandoverConfirmed =
-                    claim?.handoverConfirmed == true
+                val isReturnFlow = claim?.claimType == "RETURN"
+
+                val canConfirm = when (claim?.claimType) {
+                    "CLAIM" -> claim.userId == currentUserId
+                    "RETURN" -> claim.reportOwnerId == currentUserId
+                    else -> false
+                }
 
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -387,52 +394,56 @@ fun ClaimDetailScreen(
                             color = TemuinTeal
                         )
 
-                        Text(
-                            if (isHandoverConfirmed)
-                                "Kamu sudah mengonfirmasi penerimaan barang. Menunggu konfirmasi akhir dari penemu."
-                            else
-                                "Jika barang sudah kamu terima dari penemu, silakan selesaikan pengajuan ini.",
-                            fontSize = 12.sp,
-                            color = TemuinMuted
-                        )
-
-                        Button(
-                            onClick = {
-                                showConfirmDialog = true
-                                android.util.Log.d(
-                                    "CLAIM_DEBUG",
-                                    "Tombol konfirmasi ditekan"
-                                )
-                            },
-                            enabled = !isHandoverConfirmed,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = TemuinTeal
-                            ),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Icon(
-                                Icons.Filled.Check,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
+                        if (canConfirm) {
+                            Text(
+                                if (isReturnFlow)
+                                    "Jika kamu sudah menerima barang yang sebelumnya hilang, silakan konfirmasi penerimaan."
+                                else
+                                    "Jika kamu sudah menerima barang dari penemu, silakan konfirmasi penerimaan.",
+                                fontSize = 12.sp,
+                                color = TemuinMuted
                             )
 
-                            Spacer(Modifier.width(6.dp))
+                            Button(
+                                onClick = {
+                                    showConfirmDialog = true
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = TemuinTeal
+                                ),
+                                shape = RoundedCornerShape(14.dp)
+                            ) {
+                                Icon(
+                                    Icons.Filled.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
 
-                            Text(
-                                if (isHandoverConfirmed)
-                                    "Sudah Dikonfirmasi • Menunggu Penemu"
-                                else
+                                Spacer(Modifier.width(6.dp))
+
+                                Text(
                                     "Konfirmasi Barang Diterima",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp
+                                )
+                            }
+                        } else {
+                            Text(
+                                if (isReturnFlow)
+                                    "Menunggu pemilik laporan mengonfirmasi bahwa barang telah diterima."
+                                else
+                                    "Menunggu pengaju klaim mengonfirmasi bahwa barang telah diterima.",
+                                fontSize = 12.sp,
+                                color = TemuinMuted
                             )
                         }
                     }
                 }
             }
+
 
             // PROSES SELESAI
             if (status == "Selesai") {
@@ -491,8 +502,8 @@ fun ClaimDetailScreen(
 
                         if (alreadyReviewed) {
                             OutlinedButton(
-                                onClick = {},
-                                enabled = false,
+                                onClick = onRate,
+                                enabled = true,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(48.dp),
@@ -501,15 +512,17 @@ fun ClaimDetailScreen(
                                 Icon(
                                     Icons.Filled.Check,
                                     contentDescription = null,
+                                    tint = TemuinTeal,
                                     modifier = Modifier.size(18.dp)
                                 )
 
                                 Spacer(Modifier.width(6.dp))
 
                                 Text(
-                                    "Sudah Diberi Rating",
+                                    "Sudah Diberi Rating • Lihat / Sunting Ulasan",
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp
+                                    fontSize = 13.sp,
+                                    color = TemuinTeal
                                 )
                             }
                         } else {
@@ -544,7 +557,9 @@ fun ClaimDetailScreen(
         }
     }
 
-    // DIALOG KONFIRMASI PENERIMAAN BARANG
+    // DIALOG KONFIRMASI SERAH TERIMA
+
+// DIALOG KONFIRMASI SERAH TERIMA
     if (showConfirmDialog) {
         AlertDialog(
             onDismissRequest = {
@@ -555,7 +570,7 @@ fun ClaimDetailScreen(
             },
             text = {
                 Text(
-                    "Apakah kamu yakin sudah menerima barang ini dengan baik dari penemu?"
+                    "Apakah kamu yakin sudah menerima barang ini dengan baik? Setelah dikonfirmasi, pengajuan akan langsung dinyatakan selesai."
                 )
             },
             confirmButton = {

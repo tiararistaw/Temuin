@@ -7,6 +7,7 @@ fun ClaimRow.toClaim(): Claim {
         id = id,
         userId = claimantId,
         itemId = reportId,
+        claimType = claimType,
         itemName = itemName,
         claimDescription = claimDescription,
         whatsapp = whatsapp ?: "",
@@ -19,8 +20,9 @@ fun ClaimRow.toClaim(): Claim {
         claimantName = claimantName ?: "",
         rejectionNote = rejectionNote,
         handoverConfirmed = handoverConfirmed,
-        completedAtMillis = completedAt?.let {
-            Instant.parse(it).toEpochMilli()
+        completedAtMillis = completedAt?.let { raw ->
+            runCatching { Instant.parse(raw).toEpochMilli() }
+                .getOrElse { com.example.temuin.feature.report.data.model.parseTimestampToMillis(raw) }
         }
     )
 }

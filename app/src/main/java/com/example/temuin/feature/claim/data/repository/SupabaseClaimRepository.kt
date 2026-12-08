@@ -28,14 +28,16 @@ class SupabaseClaimRepository {
         whatsapp: String,
         pickupLocation: String,
         evidenceUrl: String? = null,
-        claimantName: String? = null
+        claimantName: String? = null,
+        claimType: String = "CLAIM"
     ): ClaimRow {
 
-        val currentUser = supabase.auth.currentUserOrNull()
+        supabase.auth.currentUserOrNull()
             ?: error("Silakan login terlebih dahulu.")
 
         val payload = ClaimInsert(
             reportId = reportId,
+            claimType = claimType,
             claimDescription = claimDescription,
             whatsapp = whatsapp,
             pickupLocation = pickupLocation,
@@ -93,6 +95,7 @@ class SupabaseClaimRepository {
     /**
      * Memperbarui status klaim.
      */
+
     suspend fun updateClaimStatus(
         claimId: String,
         status: String,
@@ -101,6 +104,7 @@ class SupabaseClaimRepository {
 
         when (status) {
             "Diproses" -> {
+                // Persetujuan hanya melalui RPC
                 supabase.postgrest.rpc(
                     "approve_claim",
                     parameters = buildJsonObject {
@@ -108,7 +112,9 @@ class SupabaseClaimRepository {
                     }
                 )
             }
+
             "Ditolak" -> {
+                // Penolakan hanya melalui RPC
                 supabase.postgrest.rpc(
                     "reject_claim",
                     parameters = buildJsonObject {
@@ -118,6 +124,11 @@ class SupabaseClaimRepository {
                 )
             }
 
+            "Selesai" -> {
+                // Penyelesaian hanya melalui RPC confirm_handover
+                return confirmHandover(claimId)
+            }
+
             else -> error("Status klaim tidak valid.")
         }
 
@@ -125,18 +136,19 @@ class SupabaseClaimRepository {
             ?: error("Data klaim tidak ditemukan setelah diperbarui.")
     }
 
-    suspend fun confirmHandover(claimId: String): ClaimRow {
-        table.update({
-            set("status", "Selesai")
-            set("handover_confirmed", true)
-            set("completed_at", java.time.Instant.now().toString())
-        }) {
-            filter {
-                eq("id", claimId)
-            }
-        }
 
+    suspend fun confirmHandover(claimId: String): ClaimRow {
+
+        // Jalankan validasi dan penyelesaian melalui RPC Supabase
+        supabase.postgrest.rpc(
+            "confirm_handover",
+            parameters = buildJsonObject {
+                put("p_claim_id", claimId)
+            }
+        )
+
+        // Ambil data terbaru setelah RPC berhasil
         return getClaimById(claimId)
             ?: error("Data klaim tidak ditemukan setelah serah terima.")
     }
-    }
+}

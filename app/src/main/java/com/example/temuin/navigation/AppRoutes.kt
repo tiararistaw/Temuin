@@ -19,7 +19,8 @@ sealed interface Screen {
     @Serializable data class ClaimForm(
         val reportId: String = "",
         val itemName: String = "",
-        val isFoundResponse: Boolean = false
+        val isFoundResponse: Boolean = false,
+        val itemLocation: String = ""
     ) : Screen
     @Serializable data class ClaimDetail(val claimId: String) : Screen
     @Serializable data object IncomingClaims : Screen

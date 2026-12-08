@@ -85,18 +85,14 @@ fun ReportProgressScreen(
     reviewViewModel.uiState.collectAsState()
 
     val completedClaim = claims.firstOrNull {
-
         it.itemId == reportId &&
-                it.status == "Selesai" &&
-                it.handoverConfirmed &&
-                it.reportOwnerId == ownerId
+                (it.status == "Selesai" || report?.status == ReportStatus.COMPLETED)
     }
 
     val alreadyReviewed =
         completedClaim != null &&
                 reviewState.writtenReviews.any {
-
-                    it.claimId == completedClaim.id &&
+                    (it.claimId == completedClaim.id || it.reportId == reportId) &&
                             it.reviewerId == ownerId
                 }
 
@@ -322,21 +318,15 @@ fun ReportProgressScreen(
                             listOf(
 
                                 Triple(
-                                    "Laporan Dibuat",
-                                    "Laporan telah tersimpan",
-                                    true
-                                ),
-
-                                Triple(
                                     "Laporan Dipublikasikan",
-                                    "Tersedia di Temuin",
+                                    "Tersedia publik di Temuin",
                                     true
                                 ),
 
                                 Triple(
                                     "Pengajuan Klaim Masuk",
                                     if (claimStatus != null) {
-                                        "Status saat ini"
+                                        "Tersedia pengajuan klaim"
                                     } else {
                                         "Menunggu pengaju klaim"
                                     },
@@ -373,35 +363,45 @@ fun ReportProgressScreen(
                             listOf(
 
                                 Triple(
-                                    "Laporan Dibuat",
-                                    "Laporan telah tersimpan",
-                                    true
-                                ),
-
-                                Triple(
                                     "Laporan Dipublikasikan",
-                                    "Tersedia di Temuin",
+                                    "Tersedia publik di Temuin",
                                     true
                                 ),
 
                                 Triple(
-                                    "Menunggu Informasi",
+                                    "Informasi Penemuan Masuk",
                                     if (
                                         status == ReportStatus.CLAIM_PENDING ||
                                         status == ReportStatus.HANDOVER_PENDING ||
-                                        status == ReportStatus.COMPLETED
+                                        status == ReportStatus.COMPLETED ||
+                                        claimStatus != null
                                     ) {
-                                        "Status saat ini"
+                                        "Tersedia informasi penemuan"
                                     } else {
-                                        "Menunggu penemuan"
+                                        "Menunggu laporan penemuan"
                                     },
                                     status == ReportStatus.CLAIM_PENDING ||
                                             status == ReportStatus.HANDOVER_PENDING ||
+                                            status == ReportStatus.COMPLETED ||
+                                            claimStatus != null
+                                ),
+
+                                Triple(
+                                    "Serah Terima Disepakati",
+                                    if (
+                                        status == ReportStatus.HANDOVER_PENDING ||
+                                        status == ReportStatus.COMPLETED
+                                    ) {
+                                        "Disepakati"
+                                    } else {
+                                        "Menunggu tahap sebelumnya"
+                                    },
+                                    status == ReportStatus.HANDOVER_PENDING ||
                                             status == ReportStatus.COMPLETED
                                 ),
 
                                 Triple(
-                                    "Selesai atau Ditutup",
+                                    "Selesai",
                                     if (status == ReportStatus.COMPLETED) {
                                         "Selesai"
                                     } else {
@@ -511,9 +511,8 @@ fun ReportProgressScreen(
                 }
             }
 
-            // PENGAJUAN KLAIM MASUK
+            // PENGAJUAN KLAIM / PENEMUAN MASUK
             if (
-                report.type == ReportType.FOUND &&
                 incomingClaim != null &&
                 status != ReportStatus.COMPLETED
             ) {
@@ -524,14 +523,14 @@ fun ReportProgressScreen(
                 ) {
 
                     Text(
-                        "PENGAJUAN KLAIM MASUK",
+                        if (report.type == ReportType.LOST) "INFORMASI PENEMUAN MASUK" else "PENGAJUAN KLAIM MASUK",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = TemuinTeal
                     )
 
                     Text(
-                        "Tinjau bukti kepemilikan",
+                        if (report.type == ReportType.LOST) "Tinjau laporan penemuan barangmu" else "Tinjau bukti kepemilikan",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = TemuinDark
@@ -672,15 +671,21 @@ fun ReportProgressScreen(
 
                                     val isHandoverReady =
                                         incomingClaim.handoverConfirmed
+                                    val isLostReport = report.type == ReportType.LOST
 
                                     Text(
-                                        if (isHandoverReady) {
-
-                                            "Pengaju klaim telah mengonfirmasi penerimaan barang. Silakan lakukan konfirmasi akhir serah terima."
-
+                                        if (isLostReport) {
+                                            if (isHandoverReady) {
+                                                "Penemu telah mengonfirmasi penyerahan barang. Silakan konfirmasi bahwa barang telah kamu terima."
+                                            } else {
+                                                "Jika barang sudah kamu terima dari penemu, silakan selesaikan pengajuan ini."
+                                            }
                                         } else {
-
-                                            "Klaim disetujui. Menunggu pengaju klaim mengonfirmasi barang diterima terlebih dahulu."
+                                            if (isHandoverReady) {
+                                                "Pengaju klaim telah mengonfirmasi penerimaan barang. Silakan lakukan konfirmasi akhir serah terima."
+                                            } else {
+                                                "Jika barang sudah kamu serahkan ke pemilik, silakan selesaikan pengajuan ini."
+                                            }
                                         },
                                         color = if (isHandoverReady) {
                                             TemuinDark
@@ -703,9 +708,7 @@ fun ReportProgressScreen(
                                                 incomingClaim.id
                                             )
                                         },
-                                        enabled =
-                                            isHandoverReady &&
-                                                    !claimLoading,
+                                        enabled = !claimLoading,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(48.dp),
@@ -728,7 +731,10 @@ fun ReportProgressScreen(
                                         Spacer(Modifier.width(6.dp))
 
                                         Text(
-                                            "Konfirmasi Serah Terima",
+                                            if (isLostReport)
+                                                "Konfirmasi Barang Diterima"
+                                            else
+                                                "Konfirmasi Barang Diserahkan",
                                             fontWeight =
                                                 FontWeight.Bold
                                         )
@@ -798,9 +804,10 @@ fun ReportProgressScreen(
                 }
             }
 
-            // LAPORAN BARANG HILANG
+            // LAPORAN BARANG HILANG TANPA PENEMU
             if (
                 report.type == ReportType.LOST &&
+                incomingClaim == null &&
                 status != ReportStatus.COMPLETED
             ) {
 
@@ -809,17 +816,20 @@ fun ReportProgressScreen(
                         viewModel.markCompleted(
                             reportId = report.id,
                             onSuccess = {
-                                android.widget.Toast.makeText(
+                                claimViewModel.loadIncomingClaims(ownerId)
+                                claimViewModel.loadClaims()
+
+                                Toast.makeText(
                                     context,
-                                    "Laporan berhasil diselesaikan!",
-                                    android.widget.Toast.LENGTH_SHORT
+                                    "Laporan dan pengembalian berhasil diselesaikan!",
+                                    Toast.LENGTH_SHORT
                                 ).show()
                             },
                             onError = { message ->
-                                android.widget.Toast.makeText(
+                                Toast.makeText(
                                     context,
                                     message,
-                                    android.widget.Toast.LENGTH_LONG
+                                    Toast.LENGTH_LONG
                                 ).show()
                             }
                         )

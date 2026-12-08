@@ -95,7 +95,10 @@ fun ProfileScreen(
     var selectedTab by remember { mutableStateOf(ProfileTab.CLAIMS) }
 
     val itemsReported = userReports.size
-    val claimsOngoing = userClaims.count { it.status != "Selesai" && it.status != "Ditolak" }
+    val claimsOngoing = userClaims.count {
+        it.status.trim().equals("Menunggu", ignoreCase = true) ||
+                it.status.trim().equals("Diproses", ignoreCase = true)
+    }
     val reviewCount = userReviews.size
     val rating = if (userReviews.isEmpty()) 0.0 else userReviews.map { it.rating }.average()
 

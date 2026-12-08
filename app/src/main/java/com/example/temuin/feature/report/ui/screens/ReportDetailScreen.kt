@@ -231,8 +231,8 @@ fun ReportDetailScreen(
 
         val isTransactionParticipant = isParticipant
 
-        // Aksi bawah (bergantung peran & status): Tombol tunggal seragam "Ajukan Klaim Kepemilikan" untuk laporan orang lain
-        val showClaimAction = !isOwner && report.status != ReportStatus.COMPLETED
+        // Aksi bawah (bergantung peran & status): Tombol "Ajukan Klaim Kepemilikan" hanya jika belum selesai, bukan pemilik, dan belum pernah klaim
+        val showClaimAction = !isOwner && report.status != ReportStatus.COMPLETED && !isParticipant
         val showOwnerActions = isOwner
         val showCompletedRating = report.status == ReportStatus.COMPLETED && isTransactionParticipant
 
@@ -248,14 +248,13 @@ fun ReportDetailScreen(
                     if (showCompletedRating) {
                         if (alreadyReviewed) {
                             OutlinedButton(
-                                onClick = {},
-                                enabled = false,
+                                onClick = { onRate(report) },
                                 modifier = Modifier.fillMaxWidth().height(52.dp),
                                 shape = RoundedCornerShape(14.dp)
                             ) {
-                                Icon(Icons.Default.CheckCircle, null, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.CheckCircle, null, tint = TemuinTeal, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("Rating & Ulasan Terkirim", fontWeight = FontWeight.SemiBold)
+                                Text("Sudah Diberi Rating • Lihat / Sunting Ulasan", fontWeight = FontWeight.SemiBold, color = TemuinTeal)
                             }
                         } else {
                             Button(

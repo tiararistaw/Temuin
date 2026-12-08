@@ -16,8 +16,8 @@ import com.example.temuin.feature.review.ui.components.*
 
 @Composable
 fun ClaimFormScreen(
-    itemName: String = "Kunci Motor Honda Vario & Gantungan Dino",
-    itemLocation: String = "Gazebo Gedung F FILKOM",
+    itemName: String = "Barang",
+    itemLocation: String = "Lokasi tidak tersedia",
     isFoundResponse: Boolean = false,
     onSubmit: (description: String, whatsapp: String) -> Unit = { _, _ -> },
     onBack: () -> Unit = {}

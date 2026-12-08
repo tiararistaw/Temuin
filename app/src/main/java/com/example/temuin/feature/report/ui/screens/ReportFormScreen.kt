@@ -1,6 +1,7 @@
 package com.example.temuin.feature.report.ui.screens
 
 import android.net.Uri
+import androidx.core.net.toUri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -67,7 +68,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
-import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
 
@@ -164,9 +164,9 @@ fun ReportFormScreen(
             // Kompres hanya foto baru (content://), foto lama (http) dibiarkan.
             val bytes = withContext(Dispatchers.IO) {
                 photos.filter { it.startsWith("content://") }
-                    .mapNotNull { readAndCompress(context, Uri.parse(it)) }
+                    .mapNotNull { readAndCompress(context, it.toUri()) }
             }
-            if (isEdit && existing != null) {
+            if (existing != null) {
                 viewModel.update(existing.id, draft, bytes) { onUpdated() }
             } else {
                 viewModel.publish(draft, userId, userName, bytes) { id -> onPublished(id) }
@@ -573,7 +573,7 @@ fun ReportFormScreen(
                     }
                 }
 
-                if (isEdit && existing?.status == ReportStatus.ACTIVE) {
+                if (existing != null && existing.status == ReportStatus.ACTIVE) {
                     OutlinedButton(
                         onClick = { showDeleteDialog = true },
                         enabled = !state.isSubmitting,

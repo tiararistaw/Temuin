@@ -25,10 +25,10 @@ class SupabaseFoundItemRepository {
                 name = report.itemName,
                 category = report.category,
                 location = report.location,
-                dateFound = report.occurredAt.substringBefore("T"),
+                dateFound = report.occurredAt?.substringBefore("T") ?: "",
                 description = report.description,
                 finderName = report.ownerName,
-                status = if (report.status == "ACTIVE") "Tersedia" else report.status,
+                status = if (report.status == "ACTIVE") "Tersedia" else (report.status ?: "Aktif"),
                 ownerId = report.ownerId
             )
         }
@@ -49,10 +49,10 @@ class SupabaseFoundItemRepository {
                 name = report.itemName,
                 category = report.category,
                 location = report.location,
-                dateFound = report.occurredAt.substringBefore("T"),
+                dateFound = report.occurredAt?.substringBefore("T") ?: "",
                 description = report.description,
                 finderName = report.ownerName,
-                status = if (report.status == "ACTIVE") "Tersedia" else report.status,
+                status = if (report.status == "ACTIVE") "Tersedia" else (report.status ?: "Aktif"),
                 ownerId = report.ownerId
             )
         }

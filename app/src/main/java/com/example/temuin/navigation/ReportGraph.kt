@@ -134,7 +134,7 @@ fun NavGraphBuilder.reportGraph(
             onEdit = { reportId -> navController.navigate(Screen.ReportEdit(reportId)) },
             onClaim = { report ->
                 val isFoundResponse = report.type == ReportType.LOST
-                navController.navigate(Screen.ClaimForm(reportId = report.id, itemName = report.itemName, isFoundResponse = isFoundResponse))
+                navController.navigate(Screen.ClaimForm(reportId = report.id, itemName = report.itemName, isFoundResponse = isFoundResponse, itemLocation = report.location))
             },
             onRate = onRate,
             onIncomingClaims = onIncomingClaims,

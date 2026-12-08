@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.*
+import com.example.temuin.feature.report.ui.components.ReportStatusBadge
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -514,13 +515,16 @@ private fun OwnReportCard(
     onDetailClick: () -> Unit,
     onEditClick: () -> Unit
 ) {
+    val isCompleted = report.status == ReportStatus.COMPLETED
+    val containerBg = if (isCompleted) Color(0xFFF3F4F6) else Color.White
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onDetailClick() },
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(1.dp)
+        colors = CardDefaults.cardColors(containerColor = containerBg),
+        elevation = CardDefaults.cardElevation(if (isCompleted) 0.dp else 1.dp)
     ) {
         Column {
             Row(modifier = Modifier.height(IntrinsicSize.Min)) {
@@ -556,6 +560,9 @@ private fun OwnReportCard(
                         ) {
                             TypeChip(report.type)
                             OwnerChip()
+                            if (isCompleted) {
+                                ReportStatusBadge(report.status)
+                            }
                         }
 
                         Text(
@@ -653,18 +660,19 @@ private fun OtherReportCard(
     isFavorite: Boolean = false,
     onToggleFavorite: (() -> Unit)? = null
 ) {
-    // Kalau belum disambungkan ke Favorit, tetap pakai state lokal seperti semula.
     var savedLocal by rememberSaveable(report.id) { mutableStateOf(false) }
     val saved = if (onToggleFavorite != null) isFavorite else savedLocal
     val ownerName = if (report.isAnonymous) "Anonim" else report.ownerName
+    val isCompleted = report.status == ReportStatus.COMPLETED
+    val containerBg = if (isCompleted) Color(0xFFF3F4F6) else Color.White
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onDetailClick() },
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(1.dp)
+        colors = CardDefaults.cardColors(containerColor = containerBg),
+        elevation = CardDefaults.cardElevation(if (isCompleted) 0.dp else 1.dp)
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -698,6 +706,10 @@ private fun OtherReportCard(
                 }
 
                 TypeChip(report.type)
+                if (isCompleted) {
+                    Spacer(Modifier.width(4.dp))
+                    ReportStatusBadge(report.status)
+                }
 
                 IconButton(
                     onClick = {

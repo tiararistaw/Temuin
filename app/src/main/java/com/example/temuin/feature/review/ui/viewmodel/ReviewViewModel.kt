@@ -189,11 +189,35 @@ class ReviewViewModel(
         }
     }
 
-    // Mencari ulasan yang akan diedit
+    // Mencari ulasan dari data yang sudah tersedia di memori
     fun getReviewById(id: String): Review? {
-
         return _uiState.value.writtenReviews
             .firstOrNull { it.id == id }
+    }
+
+    // Mengambil ulasan berdasarkan ID langsung dari repository
+    fun loadReviewById(
+        userId: String,
+        reviewId: String,
+        onResult: (Review?) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                val review = repository.getReviewById(
+                    userId = userId,
+                    reviewId = reviewId
+                )
+
+                onResult(review)
+
+            } catch (e: CancellationException) {
+                throw e
+
+            } catch (e: Exception) {
+                setError(e)
+                onResult(null)
+            }
+        }
     }
 
     // CREATE
@@ -221,10 +245,11 @@ class ReviewViewModel(
     }
 
     // DELETE
-    fun deleteReview(review: Review) {
-
-        mutate {
-
+    fun deleteReview(
+        review: Review,
+        onComplete: () -> Unit = {}
+    ) {
+        mutate(onComplete) {
             repository.deleteReview(review.id)
         }
     }

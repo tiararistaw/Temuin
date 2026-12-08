@@ -242,19 +242,49 @@ fun HistoryScreen(
         it.ownerId == userId
     }
 
-    val filteredReports = ownReports.filter { report ->
-        filter == "Semua" ||
-                (filter == "Barang Hilang" && report.type == ReportType.LOST) ||
-                (filter == "Barang Ditemukan" && report.type == ReportType.FOUND)
-    }
+    val filteredReports = ownReports
+        .filter { report ->
+            filter == "Semua" ||
+                    (filter == "Barang Hilang" && report.type == ReportType.LOST) ||
+                    (filter == "Barang Ditemukan" && report.type == ReportType.FOUND)
+        }
+        .sortedWith(
+            compareBy<Report> { it.status == ReportStatus.COMPLETED }
+                .thenByDescending { it.createdAtMillis }
+        )
 
-    val filteredClaims = claims.filter {
-        filter == "Semua" || it.status == filter
-    }
+// Pengajuan klaim untuk barang FOUND
+    val filteredClaims = claims
+        .filter {
+            it.claimType == "CLAIM" &&
+                    (filter == "Semua" || it.status == filter)
+        }
+        .sortedWith(
+            compareBy<Claim> { it.status == "Selesai" }
+                .thenByDescending { it.claimDate }
+                .thenByDescending { it.id }
+        )
 
-    val filteredFoundResponses = foundResponses.filter {
-        filter == "Semua" || it.status == filter
-    }
+// Informasi pengembalian untuk barang LOST
+    val filteredReturnClaims = claims
+        .filter {
+            it.claimType == "RETURN" &&
+                    (filter == "Semua" || it.status == filter)
+        }
+        .sortedWith(
+            compareBy<Claim> { it.status == "Selesai" }
+                .thenByDescending { it.claimDate }
+                .thenByDescending { it.id }
+        )
+
+    val filteredFoundResponses = foundResponses
+        .filter {
+            filter == "Semua" || it.status == filter
+        }
+        .sortedWith(
+            compareBy<FoundResponseDto> { it.status == "Selesai" }
+                .thenByDescending { it.createdAt }
+        )
 
     val tabs = listOf("Klaim", "Laporan", "Penemuan")
 
@@ -401,7 +431,8 @@ fun HistoryScreen(
                         listOf(
                             "Semua",
                             "Menunggu",
-                            "Diterima",
+                            "Diproses",
+                            "Selesai",
                             "Ditolak"
                         )
                     ) { value ->
@@ -413,7 +444,7 @@ fun HistoryScreen(
                     }
                 }
 
-                if (filteredFoundResponses.isEmpty()) {
+                if (filteredFoundResponses.isEmpty() && filteredReturnClaims.isEmpty()) {
                     EmptyHistory(
                         "Belum ada informasi penemuan",
                         "Informasi barang yang kamu kirim akan muncul di sini."
@@ -423,6 +454,16 @@ fun HistoryScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         contentPadding = PaddingValues(bottom = 20.dp)
                     ) {
+                        items(
+                            filteredReturnClaims,
+                            key = { it.id }
+                        ) { claim ->
+                            HistoryClaimCard(
+                                claim = claim,
+                                onClick = { onClaimClick(claim.id) }
+                            )
+                        }
+
                         items(
                             filteredFoundResponses,
                             key = { it.id ?: it.reportId }
@@ -514,7 +555,7 @@ private fun HistoryReportCard(
     val date = remember(report.createdAtMillis) {
         SimpleDateFormat(
             "d MMM yyyy",
-            Locale("id", "ID")
+            Locale.forLanguageTag("id-ID")
         ).format(Date(report.createdAtMillis))
     }
 

@@ -15,45 +15,46 @@ data class ReviewRow(
     val claimId: String? = null,
 
     @SerialName("report_id")
-    val reportId: String,
+    val reportId: String = "",
 
     @SerialName("reviewer_id")
-    val reviewerId: String,
+    val reviewerId: String = "",
 
     @SerialName("reviewer_name")
-    val reviewerName: String,
+    val reviewerName: String = "",
 
     @SerialName("reviewed_user_id")
-    val reviewedUserId: String,
+    val reviewedUserId: String = "",
 
     @SerialName("reviewed_user_name")
-    val reviewedUserName: String,
+    val reviewedUserName: String = "",
 
     @SerialName("item_name")
-    val itemName: String,
+    val itemName: String = "",
 
     @SerialName("target_role")
-    val targetRole: String,
+    val targetRole: String? = null,
 
-    val rating: Int,
+    val rating: Int = 5,
 
-    val comment: String,
+    val comment: String = "",
 
-    val tags: List<String> = emptyList(),
+    val tags: List<String>? = emptyList(),
 
     @SerialName("is_anonymous")
-    val isAnonymous: Boolean = false,
+    val isAnonymous: Boolean? = false,
 
     @SerialName("created_at")
-    val createdAt: String
+    val createdAt: String? = null
 
 ) {
 
     fun toReview(): Review {
 
+        val rawDate = createdAt.orEmpty()
         val formattedDate = runCatching {
 
-            OffsetDateTime.parse(createdAt)
+            OffsetDateTime.parse(rawDate)
                 .format(
                     DateTimeFormatter.ofPattern(
                         "dd MMM yyyy",
@@ -61,23 +62,31 @@ data class ReviewRow(
                     )
                 )
 
-        }.getOrDefault(createdAt)
+        }.getOrDefault(rawDate)
+
+        val role = runCatching {
+            ReviewRole.valueOf(targetRole.orEmpty())
+        }.getOrDefault(ReviewRole.REPORTER)
 
         return Review(
             id = id,
             claimId = claimId.orEmpty(),
             reportId = reportId,
             reviewerId = reviewerId,
-            reviewerName = reviewerName,
+            reviewerName = if (isAnonymous == true) {
+                "Anonim"
+            } else {
+                reviewerName
+            },
             reviewedUserId = reviewedUserId,
             reviewedUserName = reviewedUserName,
             itemName = itemName,
-            targetRole = ReviewRole.valueOf(targetRole),
+            targetRole = role,
             rating = rating,
             comment = comment,
-            tags = tags,
+            tags = tags.orEmpty(),
             createdAt = formattedDate,
-            isAnonymous = isAnonymous,
+            isAnonymous = isAnonymous ?: false,
             helpfulCount = 0
         )
     }
@@ -87,13 +96,16 @@ data class ReviewRow(
 data class ReviewInsert(
 
     @SerialName("claim_id")
-    val claimId: String,
+    val claimId: String? = null,
 
     val rating: Int,
 
     val comment: String,
 
-    val tags: List<String>
+    val tags: List<String>,
+
+    @SerialName("is_anonymous")
+    val isAnonymous: Boolean
 )
 
 @Serializable

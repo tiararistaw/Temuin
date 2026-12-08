@@ -43,6 +43,10 @@ data class ReportUiState(
                         it.category.contains(query, ignoreCase = true) ||
                         it.location.contains(query, ignoreCase = true)
             }
+            .sortedWith(
+                compareBy<Report> { it.status == ReportStatus.COMPLETED }
+                    .thenByDescending { it.createdAtMillis }
+            )
 
     fun count(f: ReportFilter): Int = when (f) {
         ReportFilter.ALL -> reports.size
@@ -142,10 +146,9 @@ class ReportViewModel(
             }
 
             runCatching {
-                repository.updateStatus(
-                    reportId,
-                    ReportStatus.COMPLETED
-                )
+                repository.completeLostReturn(reportId)
+                repository.getReportById(reportId)
+                    ?: error("Laporan tidak ditemukan setelah diselesaikan.")
             }.onSuccess { updated ->
 
                 _uiState.update { state ->
@@ -168,7 +171,7 @@ class ReportViewModel(
                     )
                 }
 
-                onError(e.message ?: "Gagal memperbarui status laporan.")
+                onError(e.message ?: "Gagal menyelesaikan laporan.")
             }
         }
     }

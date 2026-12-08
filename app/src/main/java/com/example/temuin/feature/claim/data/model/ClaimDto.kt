@@ -14,6 +14,9 @@ data class ClaimRow(
     @SerialName("report_id")
     val reportId: String,
 
+    @SerialName("claim_type")
+    val claimType: String = "CLAIM",
+
     @SerialName("claimant_id")
     val claimantId: String,
 
@@ -59,10 +62,14 @@ data class ClaimRow(
  * Model untuk mengirim pengajuan klaim ke Supabase.
  * Kolom lain diisi otomatis oleh database.
  */
+
 @Serializable
 data class ClaimInsert(
     @SerialName("report_id")
     val reportId: String,
+
+    @SerialName("claim_type")
+    val claimType: String = "CLAIM",
 
     @SerialName("claim_description")
     val claimDescription: String,
@@ -78,3 +85,4 @@ data class ClaimInsert(
     @SerialName("claimant_name")
     val claimantName: String? = null
 )
+

@@ -9,19 +9,19 @@ import java.time.OffsetDateTime
 @Serializable
 data class ReportRow(
     val id: String,
-    val type: String,
-    @SerialName("item_name") val itemName: String,
-    val category: String,
-    val location: String,
-    @SerialName("occurred_at") val occurredAt: String,
-    val description: String,
-    @SerialName("photo_urls") val photoUrls: List<String> = emptyList(),
-    @SerialName("is_anonymous") val isAnonymous: Boolean = false,
-    val contact: String = "",
-    @SerialName("owner_id") val ownerId: String,
-    @SerialName("owner_name") val ownerName: String,
-    val status: String = "ACTIVE",
-    @SerialName("created_at") val createdAt: String
+    val type: String = "FOUND",
+    @SerialName("item_name") val itemName: String = "",
+    val category: String = "",
+    val location: String = "",
+    @SerialName("occurred_at") val occurredAt: String? = null,
+    val description: String = "",
+    @SerialName("photo_urls") val photoUrls: List<String>? = emptyList(),
+    @SerialName("is_anonymous") val isAnonymous: Boolean? = false,
+    val contact: String? = "",
+    @SerialName("owner_id") val ownerId: String = "",
+    @SerialName("owner_name") val ownerName: String = "",
+    val status: String? = "ACTIVE",
+    @SerialName("created_at") val createdAt: String? = null
 ) {
     fun toReport() = Report(
         id = id,
@@ -29,15 +29,15 @@ data class ReportRow(
         itemName = itemName,
         category = category,
         location = location,
-        occurredAtMillis = OffsetDateTime.parse(occurredAt).toInstant().toEpochMilli(),
+        occurredAtMillis = parseTimestampToMillis(occurredAt),
         description = description,
-        photoUrls = photoUrls,
-        isAnonymous = isAnonymous,
-        contact = contact,
+        photoUrls = photoUrls.orEmpty(),
+        isAnonymous = isAnonymous ?: false,
+        contact = contact.orEmpty(),
         ownerId = ownerId,
         ownerName = ownerName,
-        status = runCatching { ReportStatus.valueOf(status) }.getOrDefault(ReportStatus.ACTIVE),
-        createdAtMillis = OffsetDateTime.parse(createdAt).toInstant().toEpochMilli()
+        status = runCatching { ReportStatus.valueOf(status.orEmpty()) }.getOrDefault(ReportStatus.ACTIVE),
+        createdAtMillis = parseTimestampToMillis(createdAt)
     )
 }
 
@@ -72,3 +72,16 @@ data class ReportUpdate(
 )
 
 internal fun Long.toIsoString(): String = Instant.ofEpochMilli(this).toString()
+
+internal fun parseTimestampToMillis(raw: String?): Long {
+    if (raw.isNullOrBlank()) return System.currentTimeMillis()
+    return runCatching {
+        OffsetDateTime.parse(raw).toInstant().toEpochMilli()
+    }.recoverCatching {
+        Instant.parse(raw).toEpochMilli()
+    }.recoverCatching {
+        val iso = raw.trim().replace(" ", "T")
+        val withZone = if (iso.contains("+") || iso.endsWith("Z")) iso else "${iso}Z"
+        OffsetDateTime.parse(withZone).toInstant().toEpochMilli()
+    }.getOrDefault(System.currentTimeMillis())
+}

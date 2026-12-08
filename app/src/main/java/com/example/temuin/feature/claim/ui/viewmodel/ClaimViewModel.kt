@@ -95,8 +95,10 @@ class ClaimViewModel(
     }
 
     // Mengajukan klaim kepemilikan barang FOUND
+
     fun submitClaim(
         claim: Claim,
+        claimType: String = "CLAIM",
         onSuccess: () -> Unit = {},
         onError: (String) -> Unit = {}
     ) {
@@ -111,7 +113,8 @@ class ClaimViewModel(
                     whatsapp = claim.whatsapp,
                     pickupLocation = claim.pickupLocation,
                     evidenceUrl = claim.evidenceUri,
-                    claimantName = claim.claimantName
+                    claimantName = claim.claimantName,
+                    claimType = claimType
                 )
 
                 val createdClaim = createdRow.toClaim()
@@ -123,7 +126,7 @@ class ClaimViewModel(
 
             } catch (e: Exception) {
                 val message = e.message
-                    ?: "Gagal mengirim pengajuan klaim."
+                    ?: "Gagal mengirim pengajuan."
 
                 errorMessage.value = message
                 onError(message)
@@ -242,9 +245,19 @@ class ClaimViewModel(
                 // Konversi ke model Claim
                 val updatedClaim = updatedRow.toClaim()
 
-                // Perbarui state lokal
-                claims.value = claims.value.map { existing ->
-                    if (existing.id == claimId) updatedClaim else existing
+                // Perbarui state lokal secara menyeluruh
+                selectedClaim.value = updatedClaim
+
+                claims.value = if (claims.value.any { it.id == claimId }) {
+                    claims.value.map { if (it.id == claimId) updatedClaim else it }
+                } else {
+                    listOf(updatedClaim) + claims.value
+                }
+
+                incomingClaims.value = if (incomingClaims.value.any { it.id == claimId }) {
+                    incomingClaims.value.map { if (it.id == claimId) updatedClaim else it }
+                } else {
+                    listOf(updatedClaim) + incomingClaims.value
                 }
 
                 // Jalankan callback setelah update berhasil
@@ -265,6 +278,7 @@ private fun com.example.temuin.feature.claim.data.model.ClaimRow.toClaim(): Clai
         id = id,
         userId = claimantId,
         itemId = reportId,
+        claimType = claimType,
         itemName = itemName,
         claimDescription = claimDescription,
         whatsapp = whatsapp.orEmpty(),
