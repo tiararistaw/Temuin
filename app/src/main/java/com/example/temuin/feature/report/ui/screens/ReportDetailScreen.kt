@@ -276,7 +276,13 @@ fun ReportDetailScreen(
                             modifier = Modifier.fillMaxWidth().height(52.dp),
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = ReportDarkTeal)
-                        ) { Text("Ajukan Klaim Kepemilikan", fontWeight = FontWeight.SemiBold) }
+                        ) {
+                            Text(
+                                text = if (report.type == ReportType.FOUND) "Ajukan Klaim Kepemilikan"
+                                else "Laporkan Penemuan Barang",
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
 
                     if (showOwnerActions) {
