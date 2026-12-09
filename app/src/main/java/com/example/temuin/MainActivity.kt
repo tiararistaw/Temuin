@@ -443,10 +443,10 @@ fun ReviewNavigation() {
                                 rep.ownerName
                             }
 
-                            val role = if (rep.ownerId == currentUserId) {
-                                ReviewRole.REPORTER
+                            val role = if (rep.type == com.example.temuin.feature.report.data.model.ReportType.FOUND) {
+                                if (rep.ownerId == currentUserId) ReviewRole.CLAIMANT else ReviewRole.REPORTER
                             } else {
-                                ReviewRole.CLAIMANT
+                                if (rep.ownerId == currentUserId) ReviewRole.REPORTER else ReviewRole.CLAIMANT
                             }
 
                             navController.navigate(
@@ -520,7 +520,11 @@ fun ReviewNavigation() {
                         } else {
                             report.ownerName
                         }
-                        val role = if (report.ownerId == currentUserId) ReviewRole.REPORTER else ReviewRole.CLAIMANT
+                        val role = if (report.type == com.example.temuin.feature.report.data.model.ReportType.FOUND) {
+                            if (report.ownerId == currentUserId) ReviewRole.CLAIMANT else ReviewRole.REPORTER
+                        } else {
+                            if (report.ownerId == currentUserId) ReviewRole.REPORTER else ReviewRole.CLAIMANT
+                        }
                         navController.navigate(
                             Screen.ReviewForm(
                                 role = role.name,
@@ -581,7 +585,13 @@ fun ReviewNavigation() {
                             } else {
                                 claim?.reportOwnerName.orEmpty().ifBlank { targetUserName }
                             }
-                            val role = if (claim?.reportOwnerId == currentUserId) ReviewRole.CLAIMANT else ReviewRole.REPORTER
+                            val targetReport = reportState.reports.firstOrNull { it.id == claim?.itemId }
+                            val isLostReport = targetReport?.type == com.example.temuin.feature.report.data.model.ReportType.LOST || claim?.claimType == "RETURN"
+                            val role = if (isLostReport) {
+                                if (claim?.reportOwnerId == currentUserId) ReviewRole.REPORTER else ReviewRole.CLAIMANT
+                            } else {
+                                if (claim?.reportOwnerId == currentUserId) ReviewRole.CLAIMANT else ReviewRole.REPORTER
+                            }
                             navController.navigate(
                                 Screen.ReviewForm(
                                     role = role.name,

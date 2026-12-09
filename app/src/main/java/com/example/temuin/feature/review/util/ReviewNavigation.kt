@@ -18,21 +18,29 @@ fun createReviewRoute(
         return null
     }
 
+    val isLostReport = claim.claimType == "RETURN"
+
     val (id, name, role) = when (currentUserId) {
 
-        // Jika pengguna yang login adalah pelapor
-        claim.reportOwnerId -> Triple(
-            claim.userId,
-            claim.claimantName,
-            ReviewRole.CLAIMANT
-        )
+        // Jika pengguna yang login adalah pemilik laporan
+        claim.reportOwnerId -> {
+            val targetRole = if (isLostReport) ReviewRole.REPORTER else ReviewRole.CLAIMANT
+            Triple(
+                claim.userId,
+                claim.claimantName,
+                targetRole
+            )
+        }
 
-        // Jika pengguna yang login adalah pengaju
-        claim.userId -> Triple(
-            claim.reportOwnerId,
-            claim.reportOwnerName,
-            ReviewRole.REPORTER
-        )
+        // Jika pengguna yang login adalah pengaju/pembuat klaim
+        claim.userId -> {
+            val targetRole = if (isLostReport) ReviewRole.CLAIMANT else ReviewRole.REPORTER
+            Triple(
+                claim.reportOwnerId,
+                claim.reportOwnerName,
+                targetRole
+            )
+        }
 
         else -> return null
     }

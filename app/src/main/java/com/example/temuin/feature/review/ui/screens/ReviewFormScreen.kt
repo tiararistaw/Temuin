@@ -229,20 +229,20 @@ fun ReviewFormScreen(
                                     MaterialTheme.typography
                                         .bodySmall
                             )
+
+                            Text(
+
+                                reviewContext.role.label,
+
+                                style =
+                                    MaterialTheme.typography.labelSmall,
+
+                                color = TemuinTeal,
+
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
-
-                    Text(
-
-                        reviewContext.role.label,
-
-                        style =
-                            MaterialTheme.typography.labelSmall,
-
-                        color = TemuinMuted,
-
-                        fontWeight = FontWeight.Bold
-                    )
 
                     Surface(
 

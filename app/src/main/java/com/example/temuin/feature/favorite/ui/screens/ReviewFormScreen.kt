@@ -130,19 +130,19 @@ fun ReviewFormScreen(
                             }
 
                             Text(
-                                "245150400111050 • FILKOM UB",
+                                "Pengguna Temuin",
                                 color = TemuinMuted,
                                 style = MaterialTheme.typography.bodySmall
                             )
+
+                            Text(
+                                reviewContext.role.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TemuinTeal,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
-
-                    Text(
-                        "${reviewContext.role.label}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TemuinMuted,
-                        fontWeight = FontWeight.Bold
-                    )
 
 
                     Surface(
