@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.example.temuin.feature.favorite.data.model.ReportType
 import com.example.temuin.feature.favorite.ui.components.TemuinLostRed
@@ -318,8 +319,24 @@ fun FavoriteDetailScreen(
                     )
                 }
 
-                // AJUKAN KLAIM
-                if (item.type == ReportType.FOUND) {
+                // AJUKAN KLAIM (Hanya jika laporan aktif / menunggu dan belum dikonfirmasi)
+                val canClaim = item.type == ReportType.FOUND && (item.status == "ACTIVE" || item.status == "CLAIM_PENDING")
+                val isHandoverPending = item.status == "HANDOVER_PENDING"
+
+                if (isHandoverPending) {
+                    Surface(
+                        color = Color(0xFFEFF4FF),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Laporan ini telah dikonfirmasi dan sedang dalam tahap serah terima barang.",
+                            fontSize = 12.sp,
+                            color = TemuinMuted,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                } else if (canClaim) {
 
                     Button(
 

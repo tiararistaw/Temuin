@@ -212,7 +212,9 @@ fun ReviewNavigation() {
         claimViewModel.loadFoundItems()
 
         if (currentUser != null) {
-            claimViewModel.loadClaims()
+            val uid = currentUser!!.id
+            claimViewModel.loadClaims(uid)
+            claimViewModel.loadIncomingClaims(uid)
         }
     }
     var showReportChoice by remember { mutableStateOf(false) }
@@ -410,18 +412,16 @@ fun ReviewNavigation() {
                     ownerId = currentUserId,
                     onBack = { navController.popBackStack() },
                     onRate = { rep: Report ->
-                        val matchedClaim = claimViewModel.incomingClaims.value.firstOrNull {
-                            it.itemId == rep.id &&
-                                    it.status == "Selesai"
+                        val allClaims = (claimViewModel.claims.value + claimViewModel.incomingClaims.value)
+                        val matchedClaim = allClaims.firstOrNull {
+                            it.itemId == rep.id && (it.status == "Selesai" || rep.status == com.example.temuin.feature.report.data.model.ReportStatus.COMPLETED)
                         }
 
-                        // Utamakan pencocokan berdasarkan claimId.
-                        // Jika claimId belum tersedia, gunakan reportId sebagai fallback.
                         val existingReview = reviewState.writtenReviews.firstOrNull { review ->
                             review.reviewerId == currentUserId &&
                                     (
-                                            (matchedClaim != null && review.claimId == matchedClaim.id) ||
-                                                    (review.claimId.isBlank() && review.reportId == rep.id)
+                                            (matchedClaim != null && (review.claimId == matchedClaim.id || review.reportId == matchedClaim.itemId)) ||
+                                                    review.reportId == rep.id
                                             )
                         }
 
@@ -495,21 +495,21 @@ fun ReviewNavigation() {
                 defaultContact = activeUserPhone,
                 onIncomingClaims = { report -> navController.navigate(Screen.ReportProgress(report.id)) },
                 onRate = { report ->
-                    val matchedClaim = claimViewModel.incomingClaims.value.firstOrNull {
-                        it.itemId == report.id && it.status == "Selesai"
+                    val allClaims = (claimViewModel.claims.value + claimViewModel.incomingClaims.value)
+                    val matchedClaim = allClaims.firstOrNull {
+                        it.itemId == report.id && (it.status == "Selesai" || report.status == com.example.temuin.feature.report.data.model.ReportStatus.COMPLETED)
                     }
 
                     val existingReview = reviewState.writtenReviews.firstOrNull { review ->
                         review.reviewerId == currentUserId &&
                                 (
-                                        (matchedClaim != null && review.claimId == matchedClaim.id) ||
-                                                (review.claimId.isBlank() && review.reportId == report.id)
+                                        (matchedClaim != null && (review.claimId == matchedClaim.id || review.reportId == matchedClaim.itemId)) ||
+                                                review.reportId == report.id
                                         )
                     }
                     if (existingReview != null) {
                         navController.navigate(Screen.ReviewForm(reviewId = existingReview.id))
                     } else {
-                        val matchedClaim = claimViewModel.incomingClaims.value.firstOrNull { it.itemId == report.id }
                         val recipientId = if (report.ownerId == currentUserId) {
                             matchedClaim?.userId.orEmpty().ifBlank { targetUserId }
                         } else {
@@ -612,6 +612,7 @@ fun ReviewNavigation() {
 
             composable<Screen.ClaimForm> { backStackEntry ->
 
+                val context = androidx.compose.ui.platform.LocalContext.current
                 val route: Screen.ClaimForm = backStackEntry.toRoute()
                 val reportId = route.reportId
                 val itemName = route.itemName.ifBlank { "Barang" }
@@ -655,6 +656,11 @@ fun ReviewNavigation() {
                                         "ReturnSubmit",
                                         "Gagal mengirim pengajuan pengembalian: $message"
                                     )
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        message,
+                                        android.widget.Toast.LENGTH_LONG
+                                    ).show()
                                 }
                             )
 
@@ -690,6 +696,11 @@ fun ReviewNavigation() {
                                         "ClaimSubmit",
                                         "Gagal mengajukan klaim: $message"
                                     )
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        message,
+                                        android.widget.Toast.LENGTH_LONG
+                                    ).show()
                                 }
                             )
                         }

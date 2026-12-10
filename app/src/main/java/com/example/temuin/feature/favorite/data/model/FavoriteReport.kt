@@ -15,5 +15,6 @@ data class FavoriteReport(
     val timeLabel: String,
     val reporterName: String,
     val contact: String = "",
-    val photoUrl: String? = null
+    val photoUrl: String? = null,
+    val status: String = "ACTIVE"
 )

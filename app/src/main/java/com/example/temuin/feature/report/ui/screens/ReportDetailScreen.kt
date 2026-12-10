@@ -47,6 +47,7 @@ import com.example.temuin.feature.report.util.relativeTime
 import com.example.temuin.feature.review.ui.components.InitialAvatar
 import com.example.temuin.feature.review.ui.components.TemuinBackground
 import com.example.temuin.feature.review.ui.components.TemuinBorder
+import com.example.temuin.feature.claim.ui.viewmodel.ClaimViewModel
 import com.example.temuin.feature.review.ui.components.TemuinMuted
 import com.example.temuin.feature.review.ui.components.TemuinTeal
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,6 +61,7 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 @Composable
 fun ReportDetailScreen(
     viewModel: ReportViewModel,
+    claimViewModel: ClaimViewModel? = null,
     userId: String,
     reportId: String,
     onBack: () -> Unit,
@@ -70,11 +72,17 @@ fun ReportDetailScreen(
     isFavorite: Boolean = false,
     onToggleFavorite: (() -> Unit)? = null,
     alreadyReviewed: Boolean = false,
-    isParticipant: Boolean = false
+    isParticipant: Boolean = false,
+    existingClaimId: String? = null,
+    onViewMyClaim: (String) -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
     var showDeleteDialog by remember { mutableStateOf(false) }
-    LaunchedEffect(userId) { if (state.reports.isEmpty()) viewModel.load(userId) }
+    LaunchedEffect(userId, reportId) {
+        viewModel.load(userId)
+        claimViewModel?.loadClaims(userId)
+        claimViewModel?.loadIncomingClaims(userId)
+    }
 
     val report = state.reports.find { it.id == reportId }
 
@@ -230,13 +238,16 @@ fun ReportDetailScreen(
         }
 
         val isTransactionParticipant = isParticipant
+        val hasAlreadyClaimed = !existingClaimId.isNullOrBlank()
 
-        // Aksi bawah (bergantung peran & status): Tombol "Ajukan Klaim Kepemilikan" hanya jika belum selesai, bukan pemilik, dan belum pernah klaim
-        val showClaimAction = !isOwner && report.status != ReportStatus.COMPLETED && !isParticipant
+        val canClaimReport = report.status == ReportStatus.ACTIVE || report.status == ReportStatus.CLAIM_PENDING
+        val showAlreadyClaimedAction = !isOwner && hasAlreadyClaimed
+        val showClaimAction = !isOwner && !hasAlreadyClaimed && canClaimReport
         val showOwnerActions = isOwner
         val showCompletedRating = report.status == ReportStatus.COMPLETED && isTransactionParticipant
+        val showHandoverPendingNotice = !isOwner && !hasAlreadyClaimed && report.status == ReportStatus.HANDOVER_PENDING
 
-        if (showClaimAction || showOwnerActions || showCompletedRating) {
+        if (showAlreadyClaimedAction || showClaimAction || showOwnerActions || showCompletedRating || showHandoverPendingNotice) {
             Surface(color = Color.White, shadowElevation = 8.dp) {
                 Column(
                     modifier = Modifier
@@ -245,6 +256,68 @@ fun ReportDetailScreen(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    if (showHandoverPendingNotice) {
+                        Surface(
+                            color = Color(0xFFEFF4FF),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    tint = TemuinTeal,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        text = "Dalam Proses Serah Terima",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        color = ReportDark
+                                    )
+                                    Text(
+                                        text = "Laporan ini telah dikonfirmasi dan sedang dalam tahap serah terima barang.",
+                                        fontSize = 11.sp,
+                                        color = TemuinMuted
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (showAlreadyClaimedAction) {
+                        OutlinedButton(
+                            onClick = { onViewMyClaim(existingClaimId) },
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, TemuinTeal)
+                        ) {
+                            Icon(Icons.Default.CheckCircle, null, tint = TemuinTeal, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Sudah Mengajukan • Lihat Detail Pengajuan", fontWeight = FontWeight.SemiBold, color = TemuinTeal)
+                        }
+                    }
+
+                    if (showClaimAction) {
+                        Button(
+                            onClick = { onClaim(report) },
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = ReportDarkTeal)
+                        ) {
+                            Text(
+                                text = if (report.type == ReportType.FOUND) "Ajukan Klaim Kepemilikan"
+                                else "Laporkan Penemuan Barang",
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+
                     if (showCompletedRating) {
                         if (alreadyReviewed) {
                             OutlinedButton(
@@ -270,28 +343,17 @@ fun ReportDetailScreen(
                         }
                     }
 
-                    if (showClaimAction) {
-                        Button(
-                            onClick = { onClaim(report) },
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = ReportDarkTeal)
+                    if (showOwnerActions) {
+                        OutlinedButton(
+                            onClick = { onIncomingClaims(report) },
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            shape = RoundedCornerShape(14.dp)
                         ) {
                             Text(
-                                text = if (report.type == ReportType.FOUND) "Ajukan Klaim Kepemilikan"
-                                else "Laporkan Penemuan Barang",
+                                text = if (report.type == ReportType.FOUND) "Lihat Pengajuan Klaim" else "Lihat Pengajuan Penemuan",
+                                color = TemuinTeal,
                                 fontWeight = FontWeight.SemiBold
                             )
-                        }
-                    }
-
-                    if (showOwnerActions) {
-                        if (report.type == ReportType.FOUND) {
-                            OutlinedButton(
-                                onClick = { onIncomingClaims(report) },
-                                modifier = Modifier.fillMaxWidth().height(48.dp),
-                                shape = RoundedCornerShape(14.dp)
-                            ) { Text("Lihat Pengajuan Klaim", color = TemuinTeal) }
                         }
 
                         Button(

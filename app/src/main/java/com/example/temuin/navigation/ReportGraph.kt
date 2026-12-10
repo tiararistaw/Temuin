@@ -120,14 +120,15 @@ fun NavGraphBuilder.reportGraph(
 
         val userClaims = claimViewModel?.claims?.value ?: emptyList()
         val incomingClaims = claimViewModel?.incomingClaims?.value ?: emptyList()
+        val existingUserClaim = userClaims.firstOrNull { it.itemId == route.reportId && it.userId == userId }
         val isParticipant = (userClaims + incomingClaims).any {
             it.itemId == route.reportId &&
-                    it.status == "Selesai" &&
-                    it.handoverConfirmed
+                    (it.status == "Diproses" || it.status == "Selesai")
         }
 
         ReportDetailScreen(
             viewModel = reportViewModel,
+            claimViewModel = claimViewModel,
             userId = userId,
             reportId = route.reportId,
             onBack = { navController.popBackStack() },
@@ -141,7 +142,9 @@ fun NavGraphBuilder.reportGraph(
             isFavorite = route.reportId in favState.favoriteIds,
             onToggleFavorite = { favoriteViewModel.toggle(userId, route.reportId) },
             alreadyReviewed = isReviewed,
-            isParticipant = isParticipant
+            isParticipant = isParticipant,
+            existingClaimId = existingUserClaim?.id,
+            onViewMyClaim = { claimId -> navController.navigate(Screen.ClaimDetail(claimId)) }
         )
     }
 }

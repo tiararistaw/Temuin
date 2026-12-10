@@ -12,6 +12,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 
+import com.example.temuin.feature.report.data.model.ReportRow
+
 class SupabaseClaimRepository {
 
     private val supabase = SupabaseClient.client
@@ -32,8 +34,36 @@ class SupabaseClaimRepository {
         claimType: String = "CLAIM"
     ): ClaimRow {
 
-        supabase.auth.currentUserOrNull()
+        val currentUser = supabase.auth.currentUserOrNull()
             ?: error("Silakan login terlebih dahulu.")
+
+        // Cek status laporan terlebih dahulu; jika sudah dalam proses serah terima atau selesai, tolak pengajuan baru
+        val reportRow = runCatching {
+            supabase.from("reports").select {
+                filter { eq("id", reportId) }
+            }.decodeSingleOrNull<ReportRow>()
+        }.getOrNull()
+
+        if (reportRow != null) {
+            val status = reportRow.status.orEmpty()
+            if (status == "HANDOVER_PENDING" || status == "COMPLETED") {
+                error("Laporan ini sudah dalam proses serah terima atau telah selesai. Pengajuan baru tidak dapat diproses.")
+            }
+        }
+
+        // Cek apakah pengguna ini sudah pernah mengajukan klaim/penemuan pada laporan ini (1 akun = 1 kali pengajuan per laporan)
+        val existingClaim = runCatching {
+            table.select {
+                filter {
+                    eq("report_id", reportId)
+                    eq("claimant_id", currentUser.id)
+                }
+            }.decodeList<ClaimRow>()
+        }.getOrNull().orEmpty()
+
+        if (existingClaim.isNotEmpty()) {
+            error("Kamu sudah pernah mengirim pengajuan untuk laporan ini.")
+        }
 
         val payload = ClaimInsert(
             reportId = reportId,
@@ -45,9 +75,23 @@ class SupabaseClaimRepository {
             claimantName = claimantName
         )
 
-        return table.insert(payload) {
+        val createdClaim = table.insert(payload) {
             select()
         }.decodeSingle<ClaimRow>()
+
+        // Update status laporan di Supabase menjadi CLAIM_PENDING jika masih ACTIVE
+        runCatching {
+            supabase.from("reports").update({
+                set("status", "CLAIM_PENDING")
+            }) {
+                filter {
+                    eq("id", reportId)
+                    eq("status", "ACTIVE")
+                }
+            }
+        }
+
+        return createdClaim
     }
 
     /**
@@ -132,8 +176,21 @@ class SupabaseClaimRepository {
             else -> error("Status klaim tidak valid.")
         }
 
-        return getClaimById(claimId)
+        val updatedClaim = getClaimById(claimId)
             ?: error("Data klaim tidak ditemukan setelah diperbarui.")
+
+        // Update status laporan di tabel reports menjadi HANDOVER_PENDING jika klaim disetujui
+        if (status == "Diproses") {
+            runCatching {
+                supabase.from("reports").update({
+                    set("status", "HANDOVER_PENDING")
+                }) {
+                    filter { eq("id", updatedClaim.reportId) }
+                }
+            }
+        }
+
+        return updatedClaim
     }
 
 
@@ -148,7 +205,18 @@ class SupabaseClaimRepository {
         )
 
         // Ambil data terbaru setelah RPC berhasil
-        return getClaimById(claimId)
+        val updatedClaim = getClaimById(claimId)
             ?: error("Data klaim tidak ditemukan setelah serah terima.")
+
+        // Pastikan status laporan di tabel reports menjadi COMPLETED
+        runCatching {
+            supabase.from("reports").update({
+                set("status", "COMPLETED")
+            }) {
+                filter { eq("id", updatedClaim.reportId) }
+            }
+        }
+
+        return updatedClaim
     }
 }

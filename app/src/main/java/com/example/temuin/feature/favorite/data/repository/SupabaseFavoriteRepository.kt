@@ -64,7 +64,8 @@ class SupabaseFavoriteRepository : FavoriteRepository {
                     timeLabel = relativeTime(r.createdAtMillis),
                     reporterName = if (hideName) "Pengguna Anonim" else r.ownerName,
                     contact = r.contact,
-                    photoUrl = r.photoUrls.firstOrNull()
+                    photoUrl = r.photoUrls.firstOrNull(),
+                    status = r.status.name
                 )
             }
     }
